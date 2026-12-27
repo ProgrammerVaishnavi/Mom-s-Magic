@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Mom's Magic — Homemade goodness, fresh flavors, and a little piece of home in every meal. Daily tiffins, weekend feasts, and festive sweets from neighborhood home chefs." />
+  <title>Mom's Magic — Home-Cooked Meals, Made with Love</title>
+
+  <!-- Google Fonts: Literata (editorial serif) & Plus Jakarta Sans (UI/body sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- =====================================================================
+       SITE HEADER & HERO SECTION
+       Transparent overlay nav + vivid full-width background video hero
+       ===================================================================== -->
+  <header class="hero" id="top">
+    <!-- Background Hero Video (autoplay, muted, loop, playsinline + local poster fallback) -->
+    <video
+      class="hero__video"
+      autoplay
+      muted
+      loop
+      playsinline
+      preload="auto"
+      poster="assets/hero-poster.jpg"
+      aria-hidden="true"
+    >
+      <source src="assets/cover_video.mp4" type="video/mp4" />
+    </video>
+
+    <!-- Subtle Light Gradient Overlay so the food video stays vivid -->
+    <div class="hero__overlay" aria-hidden="true"></div>
+
+    <!-- Minimal Transparent Navigation Bar -->
+    <nav class="site-nav" aria-label="Primary navigation">
+      <div class="site-nav__inner">
+        <a class="site-nav__brand" href="#top">Mom's Magic</a>
+
+        <button
+          class="site-nav__toggle"
+          type="button"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+          aria-controls="primary-menu"
+        >
+          <span class="site-nav__toggle-bar" aria-hidden="true"></span>
+          <span class="site-nav__toggle-bar" aria-hidden="true"></span>
+          <span class="site-nav__toggle-bar" aria-hidden="true"></span>
+        </button>
+
+        <ul class="site-nav__links" id="primary-menu">
+          <li><a class="site-nav__link" href="#meals">Our Meals</a></li>
+          <li><a class="site-nav__link" href="#tiffin-pass">Tiffin Pass</a></li>
+          <li><a class="site-nav__link" href="#offerings">Offerings</a></li>
+          <li><a class="site-nav__link" href="#cooks">For Chefs</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- Centered Hero Content -->
+    <div class="hero__content">
+      <h1 class="hero__title">Mom's Magic</h1>
+      <h2 class="hero__tagline">Because every bite should feel like home</h2>
+      <p class="hero__subtitle">
+        Homemade Goodness, Fresh Flavors, and a Little Piece of Home in Every Meal
+      </p>
+
+      <a class="btn btn--primary hero__cta" href="order.html">
+        <span>Order Now</span>
+        <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14" />
+          <path d="m12 5 7 7-7 7" />
+        </svg>
+      </a>
+
+      <div class="hero__auth-actions">
+        <a class="btn btn-hero-auth" href="login.html">Login</a>
+        <a class="btn btn-hero-auth" href="signup.html">Sign Up</a>
+      </div>
+
+      <a class="hero__scroll" href="#meals">
+        <span class="hero__scroll-label">Scroll down</span>
+        <svg class="icon icon--bounce" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m7 6 5 5 5-5" />
+          <path d="m7 13 5 5 5-5" />
+        </svg>
+      </a>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- =====================================================================
+         MEALS & VALUES SECTION
+         Warm editorial intro, 3 core value pillars, and 3 signature food cards
+         ===================================================================== -->
+    <section class="meals" id="meals">
+      <!-- Ambient Decorative Glow Blobs -->
+      <div class="ambient-glows" aria-hidden="true">
+        <div class="glow glow--meals-1"></div>
+        <div class="glow glow--meals-2"></div>
+        <div class="glow glow--meals-3"></div>
+      </div>
+
+      <div class="container meals__inner">
+        <!-- Section Header -->
+        <div class="section-header">
+          <h2 class="meals__title">Better Food, Made with a Mother's Love.</h2>
+          <p class="section-header__subtitle">
+            Because living away from home shouldn't mean missing out on the warmth of homemade food.
+          </p>
+        </div>
+
+        <!-- Three Value Pillar Cards -->
+        <div class="pillars-grid">
+          <article class="pillar-card">
+            <div class="pillar-card__icon pillar-card__icon--primary" aria-hidden="true">
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+              </svg>
+            </div>
+            <h3 class="pillar-card__title">Freshly Prepared Meals</h3>
+            <p class="pillar-card__text">Cooked in small batches with simple, everyday ingredients—not heavy restaurant gravies.</p>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-card__icon pillar-card__icon--tertiary" aria-hidden="true">
+              <!-- Simple steaming bowl inline SVG -->
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 12h16a8 8 0 0 1-16 0Z" />
+                <path d="M9 20h6" />
+                <path d="M9 8c0-1.2 1-1.6 1-2.8" />
+                <path d="M14 8c0-1.2 1-1.6 1-2.8" />
+              </svg>
+            </div>
+            <h3 class="pillar-card__title">Customised to Your Taste</h3>
+            <p class="pillar-card__text">Pick your roti-to-rice balance, spice level, and oil preference for comforting, familiar flavours.</p>
+          </article>
+
+          <article class="pillar-card">
+            <div class="pillar-card__icon pillar-card__icon--secondary" aria-hidden="true">
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+                <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              </svg>
+            </div>
+            <h3 class="pillar-card__title">Flexible Hostel Plans</h3>
+            <p class="pillar-card__text">Try a one-time meal or weekly tiffin, and choose the delivery days that fit your schedule.</p>
+          </article>
+        </div>
+
+        <!-- Three Signature Dish Feature Cards -->
+        <div class="gallery-grid">
+          <figure class="gallery-card">
+            <img
+              class="gallery-card__img"
+              src="assets/dishes/veg-momos.jpg"
+              data-photo-key="veg-momos"
+              data-photo-fallback="assets/dishes/veg-momos.jpg"
+              data-photo-label="Veg Momos"
+              alt="Freshly steamed homemade vegetable momos in a bamboo steamer served with spicy red tomato chutney"
+              width="1200"
+              height="800"
+              loading="lazy"
+            />
+          </figure>
+
+          <figure class="gallery-card">
+            <img
+              class="gallery-card__img"
+              src="assets/dishes/rajma-chawal.jpg"
+              data-photo-key="rajma-chawal"
+              data-photo-fallback="assets/dishes/rajma-chawal.jpg"
+              data-photo-label="Rajma Chawal"
+              alt="Comforting ceramic bowl of homemade rajma chawal garnished with fresh coriander leaves on a linen placemat"
+              width="1200"
+              height="800"
+              loading="lazy"
+            />
+          </figure>
+
+          <figure class="gallery-card">
+            <img
+              class="gallery-card__img"
+              src="assets/dishes/masala-dosa.jpg"
+              data-photo-key="masala-dosa"
+              data-photo-fallback="assets/dishes/masala-dosa.jpg"
+              data-photo-label="Masala Dosa"
+              alt="Golden crispy home-cooked masala dosa served with creamy coconut chutney and steaming vegetable sambar"
+              width="1200"
+              height="800"
+              loading="lazy"
+            />
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         TIFFIN PASS SECTION
+         Dark espresso plan spotlight with real offers from tiffin.html
+         ===================================================================== -->
+    <section class="tiffin-pass" id="tiffin-pass">
+      <div class="container tiffin-pass__inner">
+        <div class="badge">
+          <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="6" />
+            <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+          </svg>
+          <span>Mom's Magic · Daily Tiffin</span>
+        </div>
+
+        <h2 class="tiffin-pass__title">Tiffin Pass</h2>
+
+        <p class="tiffin-pass__subtitle">
+          No more hostel mess guesswork. Build your own meal plan starting at ₹75/meal, pick your spice and oil level, and pay only for the days you eat.
+        </p>
+
+        <div class="benefits-grid">
+          <article class="benefit-card">
+            <div class="benefit-card__icon" aria-hidden="true">
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" />
+                <path d="M16 2v4" />
+                <path d="M8 2v4" />
+                <path d="M3 10h18" />
+                <path d="m9 16 2 2 4-4" />
+              </svg>
+            </div>
+            <div>
+              <h3 class="benefit-card__title">Flexible pause &amp; custom days</h3>
+              <p class="benefit-card__text">Try a one-time meal first or pick your exact Mon–Sun delivery days. Pause or skip before 9:00 AM where operationally supported.</p>
+            </div>
+          </article>
+
+          <article class="benefit-card">
+            <div class="benefit-card__icon" aria-hidden="true">
+              <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z" />
+                <path d="M2 9.1C2 7 3.7 5.5 5.8 5.5" />
+                <circle cx="16" cy="11" r="1" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+            <div>
+              <h3 class="benefit-card__title">Save 5% weekly &amp; 12% monthly</h3>
+              <p class="benefit-card__text">Clear, upfront plan pricing—Breakfast ₹75, Lunch or Dinner ₹110, and Full Day ₹260—with savings applied automatically at summary.</p>
+            </div>
+          </article>
+        </div>
+
+        <a class="btn btn--primary" href="tiffin.html" style="margin-top: 2.5rem;">
+          <span>Build Your Tiffin Plan</span>
+          <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+          </svg>
+        </a>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         OFFERINGS SECTION
+         4 real offerings backed directly by working pages on this website
+         ===================================================================== -->
+    <section class="offerings" id="offerings">
+      <!-- Ambient Decorative Glow Blobs -->
+      <div class="ambient-glows" aria-hidden="true">
+        <div class="glow glow--offerings-1"></div>
+        <div class="glow glow--offerings-2"></div>
+      </div>
+
+      <div class="container offerings__inner">
+        <div class="section-header section-header--compact">
+          <span class="offerings__eyebrow">CURATED FOR YOUR TABLE</span>
+          <h2 class="offerings__title">Explore Mom's Magic Offerings</h2>
+        </div>
+
+        <div class="offerings-grid">
+          <!-- Card 1: Daily Tiffins -->
+          <article class="offering-card offering-card--primary">
+            <div>
+              <div class="offering-card__icon" aria-hidden="true">
+                <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="3" />
+                  <path d="M3 11h18" />
+                  <path d="M12 11v9" />
+                </svg>
+              </div>
+              <h3 class="offering-card__title">Daily Tiffins</h3>
+              <p class="offering-card__text">
+                Build a flexible breakfast, lunch, dinner, or full-day plan with custom days and up to 12% savings.
+              </p>
+            </div>
+            <a class="offering-card__link" href="tiffin.html">
+              <span>Build a plan</span>
+              <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          </article>
+
+          <!-- Card 2: Customise Your Thali -->
+          <article class="offering-card offering-card--tertiary">
+            <div>
+              <div class="offering-card__icon" aria-hidden="true">
+                <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 12h16a8 8 0 0 1-16 0Z" />
+                  <path d="M9 20h6" />
+                  <path d="M9 8c0-1.2 1-1.6 1-2.8" />
+                  <path d="M14 8c0-1.2 1-1.6 1-2.8" />
+                </svg>
+              </div>
+              <h3 class="offering-card__title">Customise Your Thali</h3>
+              <p class="offering-card__text">
+                Adjust roti count, rice portions, dal style, sabzi choice, salad, curd, and everyday add-ons.
+              </p>
+            </div>
+            <a class="offering-card__link" href="order.html">
+              <span>Order now</span>
+              <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          </article>
+
+          <!-- Card 3: Full Day Menu -->
+          <article class="offering-card offering-card--secondary">
+            <div>
+              <div class="offering-card__icon" aria-hidden="true">
+                <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 6h18" />
+                  <path d="M3 12h18" />
+                  <path d="M3 18h18" />
+                  <circle cx="7" cy="6" r="1" fill="currentColor" stroke="none" />
+                  <circle cx="7" cy="12" r="1" fill="currentColor" stroke="none" />
+                  <circle cx="7" cy="18" r="1" fill="currentColor" stroke="none" />
+                </svg>
+              </div>
+              <h3 class="offering-card__title">Full Day Menu</h3>
+              <p class="offering-card__text">
+                Filter 14 homemade dishes across breakfast, brunch, lunch, salads, fresh fruits, snacks, and dinner.
+              </p>
+            </div>
+            <a class="offering-card__link" href="explore.html">
+              <span>Browse menu</span>
+              <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          </article>
+
+          <!-- Card 4: Become a Home Chef -->
+          <article class="offering-card offering-card--chef" id="cooks">
+            <div>
+              <div class="offering-card__icon" aria-hidden="true">
+                <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16" />
+                  <path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" />
+                  <path d="m2 15 6 6" />
+                  <path d="M19.5 8.5c.7-.7 1.5-1.6 1.5-2.7A2.73 2.73 0 0 0 16 4a2.78 2.78 0 0 0-5 1.8c0 1.2.8 2 1.5 2.8L16 12Z" />
+                </svg>
+              </div>
+              <h3 class="offering-card__title">Become a Home Chef</h3>
+              <p class="offering-card__text">
+                Interested in cooking for local students? Email us to join the waitlist when partner kitchens open.
+              </p>
+            </div>
+            <a class="offering-card__link" href="mailto:programmer.vaishnavi@gmail.com?subject=Home%20Chef%20Waitlist">
+              <span>Get in touch</span>
+              <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =====================================================================
+       SITE FOOTER
+       Brand summary, navigation columns, social links & copyright bar
+       ===================================================================== -->
+  <footer class="site-footer" id="footer">
+    <div class="container">
+      <div class="site-footer__grid">
+        <!-- Brand Column -->
+        <div class="site-footer__brand-col">
+          <a class="site-footer__brand" href="#top">Mom's Magic</a>
+          <p class="site-footer__tagline">
+            Freshly prepared home-style meals, flexible daily tiffins, and customisable thalis made for everyday living.
+          </p>
+        </div>
+
+        <!-- Explore Links -->
+        <div class="site-footer__col">
+          <h3 class="site-footer__heading">Explore</h3>
+          <ul class="site-footer__list">
+            <li><a href="order.html">Order Now</a></li>
+            <li><a href="explore.html">Explore Menu</a></li>
+            <li><a href="tiffin.html">Daily Tiffin</a></li>
+            <li><a href="#cooks">For Home Chefs</a></li>
+          </ul>
+        </div>
+
+        <!-- Support Links -->
+        <div class="site-footer__col">
+          <h3 class="site-footer__heading">Support</h3>
+          <ul class="site-footer__list">
+            <li><a href="order.html#story">Our Story</a></li>
+            <li><button type="button" class="site-footer__link-btn" data-info-modal="food-safety">Food Safety</button></li>
+            <li><button type="button" class="site-footer__link-btn" data-info-modal="help">Help Center</button></li>
+            <li><button type="button" class="site-footer__link-btn" data-info-modal="privacy">Privacy Policy</button></li>
+            <li><button type="button" class="site-footer__link-btn" data-info-modal="terms">Terms of Service</button></li>
+          </ul>
+        </div>
+
+        <!-- Social Links -->
+        <div class="site-footer__col">
+          <h3 class="site-footer__heading">Social Links</h3>
+          <div class="social-links">
+            <!-- Replace href with your Mom's Magic Instagram profile URL when live -->
+            <a
+              class="social-links__item"
+              href="https://www.instagram.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Instagram"
+              title="Instagram"
+            >
+              <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+              </svg>
+            </a>
+            <button
+              type="button"
+              class="social-links__item"
+              id="share-site-btn"
+              data-info-modal="share"
+              aria-label="Share website"
+              title="Share website"
+            >
+              <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" />
+                <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="social-links__item"
+              data-info-modal="contact"
+              aria-label="Email us or leave a review"
+              title="Email us or leave a review"
+            >
+              <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="20" height="16" x="2" y="4" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+            </button>
+          </div>
+          <p class="site-footer__note">
+            Follow us on Instagram, share this page, or send us a message anytime.
+          </p>
+        </div>
+      </div>
+
+      <!-- Bottom Copyright Bar -->
+      <div class="site-footer__bottom">
+        <p>© 2026 Mom's Magic. All rights reserved.</p>
+        <p>
+          Food photos by <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer">Pexels</a>
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Footer Info Modal (Food Safety / Help Center / Privacy Policy / Terms) -->
+  <div class="site-info-backdrop" id="site-info-backdrop" hidden>
+    <div class="site-info-modal" role="dialog" aria-modal="true" aria-labelledby="site-info-title">
+      <div class="site-info-modal__header">
+        <h2 class="site-info-modal__title" id="site-info-title">Information</h2>
+        <button type="button" class="site-info-modal__close" id="site-info-close" aria-label="Close dialog">
+          <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="site-info-modal__body" id="site-info-body"></div>
+    </div>
+  </div>
+
+  <!-- Subtle Footer Toast -->
+  <div class="site-toast" id="site-toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Shared Auth Helper -->
+  <script src="assets/js/auth.js"></script>
+
+  <!-- =====================================================================
+       MINIMAL INTERACTIVITY
+       Mobile hamburger menu open/close + shared navbar account state
+       ===================================================================== -->
+  <script>
+    (function () {
+      if (typeof initAuthNav === "function") {
+        initAuthNav({
+          authButtonsSelector: ".hero__auth-actions",
+          containerSelector: "#primary-menu",
+          insertAsListItem: true,
+          variant: "hero-nav"
+        });
+      }
+
+      const toggle = document.querySelector(".site-nav__toggle");
+      const menu = document.querySelector(".site-nav__links");
+
+      if (!toggle || !menu) return;
+
+      function setMenuOpen(isOpen) {
+        toggle.setAttribute("aria-expanded", String(isOpen));
+        menu.classList.toggle("is-open", isOpen);
+      }
+
+      toggle.addEventListener("click", function () {
+        const isExpanded = toggle.getAttribute("aria-expanded") === "true";
+        setMenuOpen(!isExpanded);
+      });
+
+      menu.querySelectorAll("a").forEach(function (link) {
+        link.addEventListener("click", function () {
+          setMenuOpen(false);
+        });
+      });
+
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+          setMenuOpen(false);
+        }
+      });
+
+      document.addEventListener("click", function (event) {
+        if (
+          menu.classList.contains("is-open") &&
+          !menu.contains(event.target) &&
+          !toggle.contains(event.target)
+        ) {
+          setMenuOpen(false);
+        }
+      });
+    })();
+
+    /* Working footer actions: Info & Contact modals + Share Website */
+    (function () {
+      const INFO_CONTENT = {
+        "food-safety": {
+          title: "Food Safety",
+          html:
+            "<p>Mom's Magic is currently a frontend demonstration website built around homestyle cooking principles—simple everyday ingredients, clean preparation, and clear Veg/Non-Veg labelling.</p>" +
+            "<p>Before launching live food operations in India, partner home kitchens must complete official Basic FSSAI Registration via the FoSCoS portal and follow Schedule 4 hygiene guidelines.</p>"
+        },
+        help: {
+          title: "Help Center",
+          html:
+            "<p><strong>How do I order?</strong> Open <a href='order.html'>Order Now</a> or <a href='explore.html'>Explore Menu</a>, customise any thali, and add dishes to your cart.</p>" +
+            "<p><strong>How do Daily Tiffins work?</strong> Visit <a href='tiffin.html'>Daily Tiffin</a> to pick Breakfast, Lunch, Dinner, or Full Day plans with 5% weekly or 12% monthly savings.</p>" +
+            "<p><strong>Payment status:</strong> Online payment is not connected yet; orders and plans are saved locally in your browser for demo preview.</p>" +
+            '<p>Have a question? <a href="mailto:programmer.vaishnavi@gmail.com?subject=Mom%27s%20Magic%20Support">Email us</a> anytime.</p>'
+        },
+        privacy: {
+          title: "Privacy Policy",
+          html:
+            "<p>This demo stores your sample account profile, shopping cart, saved addresses, orders, and tiffin plans locally inside your browser using <code>localStorage</code>.</p>" +
+            "<p>No personal data is transmitted to a custom backend server or sold to third parties. Logging out clears your active session from <code>localStorage</code>.</p>"
+        },
+        terms: {
+          title: "Terms of Service",
+          html:
+            "<p>Mom's Magic is a frontend prototype. All menu prices, delivery windows, and order confirmations shown here are illustrative placeholders.</p>" +
+            "<p>Orders cannot be cancelled once preparation starts in real operations. Online payments and live order dispatch will be governed by updated terms upon production launch.</p>"
+        },
+        contact: {
+          title: "Contact & Reviews",
+          html:
+            "<p>Have a question, need help, or want to share a review? Pick a topic and send your message directly.</p>" +
+            '<form class="site-contact-form" id="site-contact-form" novalidate>' +
+            '<input type="checkbox" name="botcheck" id="contact-botcheck" style="display:none;" tabindex="-1" autocomplete="off" aria-hidden="true" />' +
+            '<div class="site-contact-pills" role="group" aria-label="Message topic">' +
+            '<button type="button" class="site-contact-pill is-selected" data-topic="Mom\'s Magic Help &amp; Enquiry" data-mode="help">Ask for Help</button>' +
+            '<button type="button" class="site-contact-pill" data-topic="Mom\'s Magic Customer Review" data-mode="review">Give a Review</button>' +
+            '<button type="button" class="site-contact-pill" data-topic="Mom\'s Magic Home Chef Waitlist" data-mode="chef">Home Chef</button>' +
+            "</div>" +
+            '<div class="site-rating-box" id="site-rating-box" hidden>' +
+            '<div class="site-rating-box__top">' +
+            '<span class="site-rating-box__label">Rate your experience</span>' +
+            '<span class="site-rating-box__hint" id="site-rating-hint">Tap a star</span>' +
+            "</div>" +
+            '<div class="site-star-row" id="site-star-row" role="radiogroup" aria-label="Star rating">' +
+            '<button type="button" class="site-star-btn" data-star="1" role="radio" aria-checked="false" aria-label="1 star"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>' +
+            '<button type="button" class="site-star-btn" data-star="2" role="radio" aria-checked="false" aria-label="2 stars"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>' +
+            '<button type="button" class="site-star-btn" data-star="3" role="radio" aria-checked="false" aria-label="3 stars"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>' +
+            '<button type="button" class="site-star-btn" data-star="4" role="radio" aria-checked="false" aria-label="4 stars"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>' +
+            '<button type="button" class="site-star-btn" data-star="5" role="radio" aria-checked="false" aria-label="5 stars"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>' +
+            "</div>" +
+            "</div>" +
+            '<input type="text" id="contact-name-input" name="name" placeholder="Your name" required />' +
+            '<input type="email" id="contact-email-input" name="email" placeholder="Your email" autocomplete="email" required />' +
+            '<textarea id="contact-message-input" name="message" rows="3" placeholder="Write your question or enquiry..." required></textarea>' +
+            '<button type="submit" class="site-contact-form__submit" id="contact-submit-btn">Send Message</button>' +
+            '<p class="site-contact-status" id="site-contact-status" role="status" aria-live="polite" hidden></p>' +
+            "</form>"
+        },
+        share: {
+          title: "Share Mom's Magic",
+          html:
+            "<p>Share Mom's Magic with friends or hostel mates using any option below.</p>" +
+            '<div class="site-contact-form">' +
+            '<input type="text" id="share-url-input" readonly aria-label="Website link" />' +
+            '<button type="button" class="site-contact-form__submit" id="share-copy-btn">Copy Link</button>' +
+            '<div class="site-contact-actions">' +
+            '<a class="site-contact-form__secondary" id="share-whatsapp-link" target="_blank" rel="noopener noreferrer">WhatsApp</a>' +
+            '<a class="site-contact-form__secondary" id="share-x-link" target="_blank" rel="noopener noreferrer">X / Twitter</a>' +
+            '<a class="site-contact-form__secondary" id="share-email-link">Email</a>' +
+            "</div>" +
+            '<button type="button" class="site-contact-form__secondary" id="share-native-btn" hidden>Share via Device</button>' +
+            '<p class="site-contact-status" id="site-share-status" hidden></p>' +
+            "</div>"
+        }
+      };
+
+      const toast = document.getElementById("site-toast");
+      let toastTimer = null;
+      function showSiteToast(msg) {
+        if (!toast) return;
+        toast.textContent = msg;
+        toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toast.hidden = true;
+        }, 2500);
+      }
+
+      const backdrop = document.getElementById("site-info-backdrop");
+      const titleEl = document.getElementById("site-info-title");
+      const bodyEl = document.getElementById("site-info-body");
+      const closeBtn = document.getElementById("site-info-close");
+
+      function copyTextFallback(text, onDone) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            onDone(true);
+          }).catch(function () {
+            execCopy(text, onDone);
+          });
+        } else {
+          execCopy(text, onDone);
+        }
+      }
+
+      function execCopy(text, onDone) {
+        try {
+          const temp = document.createElement("textarea");
+          temp.value = text;
+          temp.setAttribute("readonly", "");
+          temp.style.position = "fixed";
+          temp.style.opacity = "0";
+          document.body.appendChild(temp);
+          temp.select();
+          const ok = document.execCommand("copy");
+          temp.remove();
+          onDone(ok);
+        } catch {
+          onDone(false);
+        }
+      }
+
+      function openModal(key) {
+        const data = INFO_CONTENT[key];
+        if (!data || !backdrop || !titleEl || !bodyEl) return;
+        titleEl.textContent = data.title;
+        bodyEl.innerHTML = data.html;
+        backdrop.hidden = false;
+
+        const openContactBtn = bodyEl.querySelector("[data-open-contact]");
+        if (openContactBtn) {
+          openContactBtn.addEventListener("click", function () {
+            openModal("contact");
+          });
+        }
+
+        const contactForm = document.getElementById("site-contact-form");
+        if (contactForm) {
+          const WEB3FORMS_ACCESS_KEY = "83f77789-e90d-42e3-baae-2ca917f92a8d";
+          const WEB3FORMS_ENDPOINT = "https://api.web3forms.com/submit";
+          const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+          const RATING_LABELS = {
+            1: "1/5 · Needs work",
+            2: "2/5 · Fair",
+            3: "3/5 · Good",
+            4: "4/5 · Very good",
+            5: "5/5 · Loved it!"
+          };
+          let selectedTopic = "Mom's Magic Help & Enquiry";
+          let selectedMode = "help";
+          let selectedRating = 0;
+
+          const ratingBox = document.getElementById("site-rating-box");
+          const ratingHint = document.getElementById("site-rating-hint");
+          const starBtns = contactForm.querySelectorAll("[data-star]");
+          const botcheckInput = document.getElementById("contact-botcheck");
+          const nameInput = document.getElementById("contact-name-input");
+          const emailInput = document.getElementById("contact-email-input");
+          const msgInput = document.getElementById("contact-message-input");
+          const submitBtn = document.getElementById("contact-submit-btn");
+          const status = document.getElementById("site-contact-status");
+
+          function paintStars(hoverValue) {
+            const displayVal = hoverValue || selectedRating;
+            starBtns.forEach(function (btn) {
+              const starVal = Number(btn.getAttribute("data-star"));
+              btn.classList.toggle("is-active", starVal <= selectedRating);
+              btn.classList.toggle("is-hovered", Boolean(hoverValue) && starVal <= hoverValue);
+              btn.setAttribute("aria-checked", String(starVal === selectedRating));
+            });
+            if (ratingHint) {
+              ratingHint.textContent = displayVal ? RATING_LABELS[displayVal] : "Tap a star";
+            }
+          }
+
+          function showStatus(msg, isError) {
+            if (!status) return;
+            status.textContent = msg;
+            status.classList.toggle("site-contact-status--error", Boolean(isError));
+            status.hidden = false;
+          }
+
+          function validateSubmission() {
+            const nameVal = nameInput ? nameInput.value.trim() : "";
+            const emailVal = emailInput ? emailInput.value.trim() : "";
+            const msgVal = msgInput ? msgInput.value.trim() : "";
+
+            if (!nameVal) {
+              showStatus("Please enter your name.", true);
+              if (nameInput) nameInput.focus();
+              return false;
+            }
+            if (!emailVal || !EMAIL_PATTERN.test(emailVal)) {
+              showStatus("Please enter a valid email address.", true);
+              if (emailInput) emailInput.focus();
+              return false;
+            }
+            if (!msgVal) {
+              showStatus("Please write your message before sending.", true);
+              if (msgInput) msgInput.focus();
+              return false;
+            }
+            return true;
+          }
+
+          starBtns.forEach(function (btn) {
+            const val = Number(btn.getAttribute("data-star"));
+            btn.addEventListener("click", function () {
+              selectedRating = selectedRating === val ? 0 : val;
+              paintStars(0);
+              if (status) status.hidden = true;
+            });
+            btn.addEventListener("mouseenter", function () {
+              paintStars(val);
+            });
+            btn.addEventListener("mouseleave", function () {
+              paintStars(0);
+            });
+          });
+
+          contactForm.querySelectorAll("[data-topic]").forEach(function (pill) {
+            pill.addEventListener("click", function () {
+              selectedTopic = pill.getAttribute("data-topic") || selectedTopic;
+              selectedMode = pill.getAttribute("data-mode") || "help";
+              contactForm.querySelectorAll("[data-topic]").forEach(function (other) {
+                other.classList.toggle("is-selected", other === pill);
+              });
+              const isReview = selectedMode === "review";
+              if (ratingBox) ratingBox.hidden = !isReview;
+              if (msgInput) {
+                msgInput.required = true;
+                msgInput.placeholder = isReview
+                  ? "Write a line in your own words..."
+                  : "Write your question or enquiry...";
+              }
+              if (status) status.hidden = true;
+              paintStars(0);
+            });
+          });
+
+          contactForm.addEventListener("submit", async function (event) {
+            event.preventDefault();
+            if (botcheckInput && botcheckInput.checked) return;
+            if (!validateSubmission()) return;
+
+            const nameVal = nameInput.value.trim();
+            const emailVal = emailInput.value.trim();
+            const msgVal = msgInput.value.trim();
+
+            const messageParts = ["Topic: " + selectedTopic];
+            if (selectedMode === "review" && selectedRating > 0) {
+              const filled = "★".repeat(selectedRating);
+              const empty = "☆".repeat(5 - selectedRating);
+              messageParts.push("Rating: " + filled + empty + " (" + selectedRating + "/5)");
+            }
+            messageParts.push("", msgVal);
+
+            const originalLabel = submitBtn ? submitBtn.textContent : "Send Message";
+            if (submitBtn) {
+              submitBtn.disabled = true;
+              submitBtn.textContent = "Sending...";
+            }
+            if (status) status.hidden = true;
+
+            try {
+              const response = await fetch(WEB3FORMS_ENDPOINT, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Accept: "application/json"
+                },
+                body: JSON.stringify({
+                  access_key: WEB3FORMS_ACCESS_KEY,
+                  subject: "New message from my website",
+                  from_name: nameVal,
+                  name: nameVal,
+                  email: emailVal,
+                  replyto: emailVal,
+                  message: messageParts.join("\n"),
+                  botcheck: botcheckInput && botcheckInput.checked ? "1" : ""
+                })
+              });
+
+              const result = await response.json().catch(function () { return {}; });
+              if (response.ok && result.success) {
+                contactForm.reset();
+                selectedRating = 0;
+                paintStars(0);
+                showStatus("Message sent. Thank you!", false);
+              } else {
+                showStatus(result.message || "Could not send your message. Please try again.", true);
+              }
+            } catch {
+              showStatus("Could not send your message. Please check your connection and try again.", true);
+            } finally {
+              if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalLabel;
+              }
+            }
+          });
+        }
+
+        const shareUrlInput = document.getElementById("share-url-input");
+        if (shareUrlInput) {
+          const pageUrl = window.location.href;
+          const shareText = "Check out Mom's Magic for homemade meals and flexible daily tiffin plans.";
+          shareUrlInput.value = pageUrl;
+
+          const waLink = document.getElementById("share-whatsapp-link");
+          const xLink = document.getElementById("share-x-link");
+          const emailLink = document.getElementById("share-email-link");
+          const copyLinkBtn = document.getElementById("share-copy-btn");
+          const nativeBtn = document.getElementById("share-native-btn");
+          const shareStatus = document.getElementById("site-share-status");
+
+          if (waLink) {
+            waLink.href = "https://wa.me/?text=" + encodeURIComponent(shareText + " " + pageUrl);
+          }
+          if (xLink) {
+            xLink.href =
+              "https://twitter.com/intent/tweet?text=" +
+              encodeURIComponent(shareText) +
+              "&url=" +
+              encodeURIComponent(pageUrl);
+          }
+          if (emailLink) {
+            emailLink.href =
+              "mailto:?subject=" +
+              encodeURIComponent("Mom's Magic — Home-Cooked Meals") +
+              "&body=" +
+              encodeURIComponent(shareText + "\n\n" + pageUrl);
+          }
+          if (copyLinkBtn) {
+            copyLinkBtn.addEventListener("click", function () {
+              shareUrlInput.select();
+              copyTextFallback(pageUrl, function (ok) {
+                if (shareStatus) {
+                  shareStatus.textContent = ok
+                    ? "Website link copied to clipboard!"
+                    : "Select the link above and press Ctrl+C / Cmd+C to copy.";
+                  shareStatus.classList.toggle("site-contact-status--error", !ok);
+                  shareStatus.hidden = false;
+                }
+                if (ok) showSiteToast("Website link copied!");
+              });
+            });
+          }
+          if (nativeBtn && typeof navigator.share === "function") {
+            nativeBtn.hidden = false;
+            nativeBtn.addEventListener("click", function () {
+              navigator.share({
+                title: "Mom's Magic — Home-Cooked Meals",
+                text: shareText,
+                url: pageUrl
+              }).catch(function () {
+                if (shareStatus) {
+                  shareStatus.textContent = "Share cancelled or unavailable — use Copy Link or WhatsApp above.";
+                  shareStatus.hidden = false;
+                }
+              });
+            });
+          }
+        }
+
+        if (closeBtn) closeBtn.focus();
+      }
+
+      function closeInfoModal() {
+        if (backdrop) backdrop.hidden = true;
+      }
+
+      document.querySelectorAll("[data-info-modal]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          openModal(btn.getAttribute("data-info-modal"));
+        });
+      });
+
+      if (closeBtn) closeBtn.addEventListener("click", closeInfoModal);
+      if (backdrop) {
+        backdrop.addEventListener("click", function (event) {
+          if (event.target === backdrop) closeInfoModal();
+        });
+      }
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && backdrop && !backdrop.hidden) closeInfoModal();
+      });
+    })();
+  </script>
+
+  <script src="assets/js/images.js"></script>
+  <script>
+    (function () {
+      if (typeof applyPhotoWithFallback !== "function" || typeof IMAGE_QUERIES === "undefined") return;
+
+      const heroVideo = document.querySelector(".hero__video");
+      if (heroVideo) {
+        applyPhotoWithFallback(
+          heroVideo,
+          IMAGE_QUERIES.hero,
+          heroVideo.getAttribute("poster") || "",
+          "Mom's Magic home-cooked meal table",
+          { size: "large" }
+        );
+      }
+
+      document.querySelectorAll("img[data-photo-key]").forEach(function (img) {
+        const key = img.getAttribute("data-photo-key");
+        const query = IMAGE_QUERIES[key] || img.getAttribute("data-photo-label") || img.alt;
+        const fallbackLocal = img.getAttribute("data-photo-fallback") || img.getAttribute("src") || "";
+        const label = img.getAttribute("data-photo-label") || img.alt;
+        applyPhotoWithFallback(img, query, fallbackLocal, label, {
+          variant: "card",
+          size: "medium"
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

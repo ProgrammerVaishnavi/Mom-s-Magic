@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 534" width="800" height="534" role="img" aria-label="Placeholder image for home-cooked masala dosa">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f2f9f3"/>
+      <stop offset="55%" stop-color="#e3f2e6"/>
+      <stop offset="100%" stop-color="#cbead0"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="534" fill="url(#bg)"/>
+  <circle cx="155" cy="115" r="120" fill="#cbead0" opacity="0.55"/>
+  <circle cx="670" cy="420" r="130" fill="#ffddb5" opacity="0.35"/>
+  <rect x="28" y="28" width="744" height="478" rx="20" fill="none" stroke="#7da184" stroke-width="2" stroke-dasharray="10 8" opacity="0.7"/>
+  <g transform="translate(400, 224)" fill="none" stroke="#496550" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="-44" y="-34" width="88" height="68" rx="10" fill="#f9fcf9" stroke="#496550"/>
+    <circle cx="-18" cy="-12" r="7" fill="#cbead0"/>
+    <path d="M-38 22 L-12 -2 L8 14 L22 2 L38 22"/>
+  </g>
+  <text x="400" y="302" text-anchor="middle" font-family="Georgia, serif" font-size="26" font-weight="600" fill="#3f2c24">Masala Dosa</text>
+  <text x="400" y="334" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="500" fill="#57423b">Image Placeholder · 800 × 534 px (3:2)</text>
+  <text x="400" y="362" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#6b7e70">Crispy golden masala dosa with coconut chutney and sambar</text>
+</svg>

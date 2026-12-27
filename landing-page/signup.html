@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Create your Mom's Magic account to start enjoying authentic home-cooked meals delivered daily." />
+  <title>Sign Up — Mom's Magic</title>
+
+  <!-- Google Fonts: Literata (editorial serif) & Plus Jakarta Sans (UI/body sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Shared Stylesheet -->
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="auth-page">
+
+  <!-- =====================================================================
+       SITE HEADER (SHARED WITH LANDING PAGE)
+       ===================================================================== -->
+  <header class="auth-header">
+    <nav class="site-nav site-nav--solid" aria-label="Primary navigation">
+      <div class="site-nav__inner">
+        <a class="site-nav__brand" href="index.html">Mom's Magic</a>
+
+        <button
+          class="site-nav__toggle"
+          type="button"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+          aria-controls="primary-menu"
+        >
+          <span class="site-nav__toggle-bar" aria-hidden="true"></span>
+          <span class="site-nav__toggle-bar" aria-hidden="true"></span>
+          <span class="site-nav__toggle-bar" aria-hidden="true"></span>
+        </button>
+
+        <ul class="site-nav__links" id="primary-menu">
+          <li><a class="site-nav__link" href="explore.html">Explore Menu</a></li>
+          <li><a class="site-nav__link" href="index.html#meals">Our Meals</a></li>
+          <li><a class="site-nav__link" href="index.html#tiffin-pass">Tiffin Pass</a></li>
+          <li><a class="site-nav__link" href="index.html#offerings">Offerings</a></li>
+          <li><a class="site-nav__link" href="index.html#cooks">For Chefs</a></li>
+          <li class="site-nav__auth-item site-nav__auth-item--first">
+            <a class="btn btn--nav-outline" href="login.html">Login</a>
+          </li>
+          <li class="site-nav__auth-item">
+            <a class="btn btn--nav-primary" href="signup.html" aria-current="page">Sign Up</a>
+          </li>
+        </ul>
+      </div>
+    </nav>
+  </header>
+
+  <!-- =====================================================================
+       SIGN UP FORM SECTION
+       ===================================================================== -->
+  <main class="auth-main">
+    <div class="ambient-glows" aria-hidden="true">
+      <div class="glow glow--auth-1"></div>
+      <div class="glow glow--auth-2"></div>
+    </div>
+
+    <div class="auth-shell">
+      <a class="auth-back" href="index.html">
+        <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5" />
+          <path d="m12 19-7-7 7-7" />
+        </svg>
+        <span>Back to Home</span>
+      </a>
+
+      <section class="auth-card" aria-labelledby="signup-heading">
+        <span class="auth-card__eyebrow">Join our table</span>
+        <h1 class="auth-card__title" id="signup-heading">Create Account</h1>
+        <p class="auth-card__subtitle">
+          Order fresh daily tiffins and homestyle favourites from trusted neighborhood kitchens.
+        </p>
+
+        <!-- Google Sign-In -->
+        <div class="google-auth">
+          <div
+            id="g_id_onload"
+            data-client_id="5009906061-12q3vpok9oksn10ua2h08967qhrb9i4d.apps.googleusercontent.com"
+            data-callback="handleGoogleCredential"
+            data-auto_prompt="false"
+          ></div>
+          <div
+            class="g_id_signin"
+            data-type="standard"
+            data-shape="rectangular"
+            data-theme="outline"
+            data-text="signup_with"
+            data-size="large"
+            data-width="100%"
+          ></div>
+        </div>
+
+        <div class="auth-divider" aria-hidden="true">
+          <span>or</span>
+        </div>
+
+        <!-- Placeholder action — replace "#" with your backend signup endpoint when ready -->
+        <form class="auth-form" id="signup-form" action="#" method="post" novalidate>
+          <div class="form-field">
+            <label class="form-label" for="signup-name">Full Name</label>
+            <input
+              class="form-input"
+              id="signup-name"
+              name="fullName"
+              type="text"
+              autocomplete="name"
+              placeholder="Your full name"
+              required
+              aria-describedby="signup-name-error"
+            />
+            <p class="form-error" id="signup-name-error" role="alert"></p>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="signup-email">Email</label>
+            <input
+              class="form-input"
+              id="signup-email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              placeholder="you@example.com"
+              required
+              aria-describedby="signup-email-error"
+            />
+            <p class="form-error" id="signup-email-error" role="alert"></p>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="signup-phone">Phone</label>
+            <input
+              class="form-input"
+              id="signup-phone"
+              name="phone"
+              type="tel"
+              autocomplete="tel"
+              placeholder="+91 98765 43210"
+              required
+              aria-describedby="signup-phone-error"
+            />
+            <p class="form-error" id="signup-phone-error" role="alert"></p>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="signup-password">Password</label>
+            <input
+              class="form-input"
+              id="signup-password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              placeholder="At least 8 characters"
+              required
+              aria-describedby="signup-password-error"
+            />
+            <p class="form-error" id="signup-password-error" role="alert"></p>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="signup-confirm">Confirm Password</label>
+            <input
+              class="form-input"
+              id="signup-confirm"
+              name="confirmPassword"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Re-enter your password"
+              required
+              aria-describedby="signup-confirm-error"
+            />
+            <p class="form-error" id="signup-confirm-error" role="alert"></p>
+          </div>
+
+          <button class="btn btn--primary auth-submit" type="submit">
+            Create Account
+          </button>
+
+          <p class="form-status" id="signup-status" role="status" aria-live="polite"></p>
+        </form>
+
+        <p class="auth-card__footer">
+          Already have an account? <a href="login.html">Login</a>
+        </p>
+      </section>
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       SITE FOOTER (SHARED WITH LANDING PAGE)
+       ===================================================================== -->
+  <footer class="site-footer" id="footer">
+    <div class="container">
+      <div class="site-footer__grid">
+        <div class="site-footer__brand-col">
+          <a class="site-footer__brand" href="index.html">Mom's Magic</a>
+          <p class="site-footer__tagline">
+            Connecting neighborhoods through authentic, home-cooked meals made with care.
+          </p>
+        </div>
+
+        <div class="site-footer__col">
+          <h3 class="site-footer__heading">Explore</h3>
+          <ul class="site-footer__list">
+            <li><a href="order.html">Order Now</a></li>
+            <li><a href="explore.html">Explore Menu</a></li>
+            <li><a href="tiffin.html">Daily Tiffin</a></li>
+            <li><a href="index.html#cooks">For Home Chefs</a></li>
+          </ul>
+        </div>
+
+        <div class="site-footer__col">
+          <h3 class="site-footer__heading">Support</h3>
+          <ul class="site-footer__list">
+            <li><a href="order.html#story">Our Story</a></li>
+            <li><a href="index.html#meals">Food Safety</a></li>
+            <li><a href="index.html#footer">Help Center</a></li>
+          </ul>
+        </div>
+
+        <div class="site-footer__col">
+          <h3 class="site-footer__heading">Social Links</h3>
+          <div class="social-links">
+            <!-- Replace href with your Mom's Magic Instagram profile URL when live -->
+            <a class="social-links__item" href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram">
+              <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+              </svg>
+            </a>
+            <button type="button" class="social-links__item" onclick="if(navigator.share){navigator.share({title:'Mom\'s Magic',url:location.href}).catch(()=>{})}else if(navigator.clipboard){navigator.clipboard.writeText(location.href)}" aria-label="Share website" title="Share website">
+              <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="18" cy="5" r="3" />
+                <circle cx="6" cy="12" r="3" />
+                <circle cx="18" cy="19" r="3" />
+                <line x1="8.59" x2="15.42" y1="13.51" y2="17.49" />
+                <line x1="15.41" x2="8.59" y1="6.51" y2="10.49" />
+              </svg>
+            </button>
+            <a class="social-links__item" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=programmer.vaishnavi@gmail.com&amp;su=Mom%27s%20Magic%20Review%20or%20Enquiry" target="_blank" rel="noopener noreferrer" aria-label="Email us" title="Email us">
+              <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="20" height="16" x="2" y="4" rx="2" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="site-footer__bottom">
+        <p>© 2026 Mom's Magic. All rights reserved.</p>
+        <p>Food photos by <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer">Pexels</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Shared Auth Helper -->
+  <script src="assets/js/auth.js"></script>
+
+  <!-- Mobile menu toggle + Google Sign-In + client-side signup validation -->
+  <script>
+    // Replace with your Google OAuth Client ID.
+    // Note: Only the public Client ID is placed here — never load client_secret_*.json in frontend code.
+    const GOOGLE_CLIENT_ID = "5009906061-12q3vpok9oksn10ua2h08967qhrb9i4d.apps.googleusercontent.com";
+
+    // Sync g_id_onload with the constant above
+    (function () {
+      const gsiOnload = document.getElementById("g_id_onload");
+      if (gsiOnload && GOOGLE_CLIENT_ID) {
+        gsiOnload.setAttribute("data-client_id", GOOGLE_CLIENT_ID);
+      }
+    })();
+
+    // Google Sign-In callback (frontend-only demo; verify the credential on a backend before production)
+    function handleGoogleCredential(response) {
+      if (!response || !response.credential) return;
+
+      try {
+        const parts = response.credential.split(".");
+        if (parts.length !== 3) return;
+
+        // Base64url-decode the JWT payload (middle segment)
+        const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+        const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+        const binary = atob(padded);
+        const bytes = Uint8Array.from(binary, function (char) {
+          return char.charCodeAt(0);
+        });
+        const payload = JSON.parse(new TextDecoder().decode(bytes));
+
+        saveUser({
+          name: payload.name || "",
+          email: payload.email || "",
+          picture: payload.picture || null,
+          provider: "google",
+          loggedInAt: new Date().toISOString()
+        });
+        window.location.href = "index.html";
+      } catch (err) {
+        console.error("Failed to decode Google credential:", err);
+      }
+    }
+
+    (function () {
+      const toggle = document.querySelector(".site-nav__toggle");
+      const menu = document.querySelector(".site-nav__links");
+
+      if (toggle && menu) {
+        function setMenuOpen(isOpen) {
+          toggle.setAttribute("aria-expanded", String(isOpen));
+          menu.classList.toggle("is-open", isOpen);
+        }
+
+        toggle.addEventListener("click", function () {
+          setMenuOpen(toggle.getAttribute("aria-expanded") !== "true");
+        });
+
+        menu.querySelectorAll("a").forEach(function (link) {
+          link.addEventListener("click", function () {
+            setMenuOpen(false);
+          });
+        });
+
+        document.addEventListener("keydown", function (event) {
+          if (event.key === "Escape") setMenuOpen(false);
+        });
+
+        document.addEventListener("click", function (event) {
+          if (
+            menu.classList.contains("is-open") &&
+            !menu.contains(event.target) &&
+            !toggle.contains(event.target)
+          ) {
+            setMenuOpen(false);
+          }
+        });
+      }
+
+      const form = document.getElementById("signup-form");
+      const nameInput = document.getElementById("signup-name");
+      const emailInput = document.getElementById("signup-email");
+      const phoneInput = document.getElementById("signup-phone");
+      const passwordInput = document.getElementById("signup-password");
+      const confirmInput = document.getElementById("signup-confirm");
+
+      const nameError = document.getElementById("signup-name-error");
+      const emailError = document.getElementById("signup-email-error");
+      const phoneError = document.getElementById("signup-phone-error");
+      const passwordError = document.getElementById("signup-password-error");
+      const confirmError = document.getElementById("signup-confirm-error");
+      const statusMsg = document.getElementById("signup-status");
+
+      const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+      function showError(input, errorEl, message) {
+        input.setAttribute("aria-invalid", "true");
+        errorEl.textContent = message;
+        errorEl.classList.add("is-visible");
+      }
+
+      function clearError(input, errorEl) {
+        input.removeAttribute("aria-invalid");
+        errorEl.textContent = "";
+        errorEl.classList.remove("is-visible");
+      }
+
+      [
+        [nameInput, nameError],
+        [emailInput, emailError],
+        [phoneInput, phoneError],
+        [passwordInput, passwordError],
+        [confirmInput, confirmError]
+      ].forEach(function (pair) {
+        pair[0].addEventListener("input", function () {
+          clearError(pair[0], pair[1]);
+        });
+      });
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        statusMsg.classList.remove("is-visible");
+        statusMsg.textContent = "";
+
+        let isValid = true;
+        const nameValue = nameInput.value.trim();
+        const emailValue = emailInput.value.trim();
+        const phoneDigits = phoneInput.value.replace(/\D/g, "");
+        const passwordValue = passwordInput.value;
+        const confirmValue = confirmInput.value;
+
+        if (!nameValue) {
+          showError(nameInput, nameError, "Full name is required.");
+          isValid = false;
+        } else {
+          clearError(nameInput, nameError);
+        }
+
+        if (!emailValue) {
+          showError(emailInput, emailError, "Email is required.");
+          isValid = false;
+        } else if (!emailPattern.test(emailValue)) {
+          showError(emailInput, emailError, "Please enter a valid email address.");
+          isValid = false;
+        } else {
+          clearError(emailInput, emailError);
+        }
+
+        if (!phoneInput.value.trim()) {
+          showError(phoneInput, phoneError, "Phone number is required.");
+          isValid = false;
+        } else if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+          showError(phoneInput, phoneError, "Please enter a valid phone number.");
+          isValid = false;
+        } else {
+          clearError(phoneInput, phoneError);
+        }
+
+        if (!passwordValue) {
+          showError(passwordInput, passwordError, "Password is required.");
+          isValid = false;
+        } else if (passwordValue.length < 8) {
+          showError(passwordInput, passwordError, "Password must be at least 8 characters.");
+          isValid = false;
+        } else {
+          clearError(passwordInput, passwordError);
+        }
+
+        if (!confirmValue) {
+          showError(confirmInput, confirmError, "Please confirm your password.");
+          isValid = false;
+        } else if (confirmValue !== passwordValue) {
+          showError(confirmInput, confirmError, "Passwords do not match.");
+          isValid = false;
+        } else {
+          clearError(confirmInput, confirmError);
+        }
+
+        if (isValid) {
+          // Frontend-only demo: real accounts need a backend and secure sessions.
+          saveUser({
+            name: nameValue,
+            email: emailValue,
+            picture: null,
+            provider: "email",
+            loggedInAt: new Date().toISOString()
+          });
+          statusMsg.textContent = "Account created! Redirecting...";
+          statusMsg.classList.add("is-visible");
+          window.location.href = "index.html";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

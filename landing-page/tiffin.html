@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Create your own Mom's Magic Daily Tiffin meal plan according to your taste, schedule, and routine." />
+  <title>Daily Tiffin — Mom's Magic</title>
+
+  <!-- Shared Fonts: Literata (editorial serif) & Plus Jakarta Sans (clean sans-serif) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Shared Styles + Daily Tiffin Styles -->
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="order.css" />
+  <link rel="stylesheet" href="tiffin.css" />
+</head>
+<body class="order-page tiffin-page">
+
+  <!-- =====================================================================
+       STICKY NAVIGATION HEADER (kept unchanged)
+       ===================================================================== -->
+  <header class="order-header" id="top">
+    <nav class="order-nav" aria-label="Daily Tiffin page navigation">
+      <div class="order-nav__inner">
+        <a class="order-nav__brand" href="index.html">Mom's Magic</a>
+
+        <!-- Location Input (no claimed service areas) -->
+        <div class="order-nav__location">
+          <svg class="order-nav__input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+          <input
+            type="text"
+            id="tiffin-location-input"
+            class="order-nav__input"
+            placeholder="Enter your hostel or area"
+            aria-label="Enter your hostel or area"
+          />
+        </div>
+
+        <!-- Mobile Menu Toggle -->
+        <div class="order-nav__mobile-controls">
+          <button
+            type="button"
+            class="order-nav__toggle"
+            id="tiffin-menu-toggle"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="tiffin-menu-links"
+          >
+            <span class="order-nav__toggle-bar" aria-hidden="true"></span>
+            <span class="order-nav__toggle-bar" aria-hidden="true"></span>
+            <span class="order-nav__toggle-bar" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="order-nav__search">
+          <svg class="order-nav__input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="search"
+            id="tiffin-search-input"
+            class="order-nav__input order-nav__input--search"
+            placeholder="Search homemade meals or dishes..."
+            aria-label="Search homemade meals or dishes"
+          />
+        </div>
+
+        <!-- Navigation Links & Auth Actions -->
+        <div class="order-nav__menu" id="tiffin-menu-links">
+          <ul class="order-nav__links">
+            <li><a class="order-nav__link" href="order.html">Home</a></li>
+            <li><a class="order-nav__link" href="explore.html">Explore Menu</a></li>
+            <li><a class="order-nav__link tiffin-nav__link--active" href="tiffin.html" aria-current="page">Daily Tiffin</a></li>
+          </ul>
+
+          <div class="order-nav__actions">
+            <a class="order-btn order-btn--outline order-btn--sm" href="login.html">Login</a>
+            <a class="order-btn order-btn--primary order-btn--sm" href="signup.html">Sign Up</a>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main class="tiffin-main">
+    <div class="order-container">
+
+      <!-- =================================================================
+           PAGE HEADER ("Today's Meal")
+           ================================================================= -->
+      <section class="tiffin-hero" aria-labelledby="tiffin-heading">
+        <div class="tiffin-hero__badges">
+          <span class="tiffin-pill">
+            <svg class="tiffin-pill__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <path d="M16 2v4" />
+              <path d="M8 2v4" />
+              <path d="M3 10h18" />
+            </svg>
+            <span id="todays-date-line">Today's menu</span>
+          </span>
+          <span class="tiffin-partner-pill" id="partner-label">Home chef partner</span>
+        </div>
+
+        <h1 class="tiffin-hero__title" id="tiffin-heading">Your Tiffin, Your Way.</h1>
+        <p class="tiffin-hero__subtitle">Create your own meal plan according to your taste, schedule and routine.</p>
+      </section>
+
+      <!-- =================================================================
+           SLOT TABS (Breakfast, Brunch, Lunch, Dinner) with checkboxes
+           ================================================================= -->
+      <section class="slot-tabs-section" aria-label="Select meal slots">
+        <div class="slot-tabs" id="slot-tabs" role="group" aria-label="Meal slots">
+          <!-- Rendered dynamically from assets/data/todays-menu.js -->
+        </div>
+        <p class="tiffin-inline-error" id="slots-error" role="alert"></p>
+      </section>
+
+      <!-- =================================================================
+           TWO-COLUMN LAYOUT
+           Left: Selected Today's Meal cards + customisation panels
+           Right: Sticky Summary Panel (desktop) / Bottom Sheet (mobile)
+           ================================================================= -->
+      <div class="tiffin-layout">
+
+        <!-- LEFT COLUMN: MEAL CARDS & CUSTOMISATION PANELS -->
+        <div class="tiffin-meal-cards" id="meal-cards-container">
+          <!-- Rendered dynamically by tiffin.js -->
+        </div>
+
+        <!-- Mobile Bottom Sheet Backdrop -->
+        <div class="summary-sheet-backdrop" id="summary-sheet-backdrop" hidden></div>
+
+        <!-- RIGHT COLUMN: SUMMARY PANEL -->
+        <aside class="tiffin-summary-wrap" id="tiffin-summary-wrap" aria-label="Your Tiffin Summary">
+          <div class="summary-card">
+            <div class="summary-card__header">
+              <h2 class="summary-card__title">Your Tiffin Summary</h2>
+              <button type="button" class="summary-sheet-close" id="summary-sheet-close" aria-label="Close summary panel">
+                <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Selected Slots & Customised Items -->
+            <div class="summary-slots" id="summary-slots">
+              <p class="summary-empty-slots">Select at least one meal slot above.</p>
+            </div>
+
+            <div class="summary-divider" aria-hidden="true"></div>
+
+            <!-- Plan Type -->
+            <div class="summary-section">
+              <span class="tiffin-label">Plan Type</span>
+              <div class="plan-type-pills" id="plan-type-pills" role="radiogroup" aria-label="Plan type">
+                <button type="button" class="plan-pill is-selected" data-plan="one-day" role="radio" aria-checked="true">One day</button>
+                <button type="button" class="plan-pill" data-plan="weekly" role="radio" aria-checked="false">Weekly</button>
+                <button type="button" class="plan-pill" data-plan="monthly" role="radio" aria-checked="false">Monthly</button>
+              </div>
+            </div>
+
+            <!-- Start Date -->
+            <div class="summary-section">
+              <label class="tiffin-label" for="start-date">Start Date</label>
+              <input type="date" id="start-date" class="tiffin-input" />
+              <p class="tiffin-inline-error" id="date-error" role="alert"></p>
+            </div>
+
+            <!-- Weekday Checkboxes (Weekly / Monthly) -->
+            <div class="summary-section" id="days-section" hidden>
+              <span class="tiffin-label">Repeat on Selected Days</span>
+              <div class="days-checklist" id="days-checklist" role="group" aria-label="Delivery days">
+                <label class="day-check"><input type="checkbox" value="1" checked /><span>Mon</span></label>
+                <label class="day-check"><input type="checkbox" value="2" checked /><span>Tue</span></label>
+                <label class="day-check"><input type="checkbox" value="3" checked /><span>Wed</span></label>
+                <label class="day-check"><input type="checkbox" value="4" checked /><span>Thu</span></label>
+                <label class="day-check"><input type="checkbox" value="5" checked /><span>Fri</span></label>
+                <label class="day-check"><input type="checkbox" value="6" checked /><span>Sat</span></label>
+                <label class="day-check"><input type="checkbox" value="0" /><span>Sun</span></label>
+              </div>
+              <p class="tiffin-inline-error" id="days-error" role="alert"></p>
+            </div>
+
+            <!-- Delivery Address & Preferred Delivery Time -->
+            <div class="summary-section">
+              <label class="tiffin-label" for="delivery-address">Delivery Address</label>
+              <input
+                type="text"
+                id="delivery-address"
+                class="tiffin-input"
+                placeholder="Hostel name, room number, or street address"
+              />
+              <p class="tiffin-inline-error" id="address-error" role="alert"></p>
+            </div>
+
+            <div class="summary-section">
+              <label class="tiffin-label" for="delivery-time">Preferred Delivery Time</label>
+              <select id="delivery-time" class="tiffin-select" aria-describedby="delivery-time-hint">
+                <!-- Populated dynamically -->
+              </select>
+              <p class="summary-hint" id="delivery-time-hint">Available slots (to be confirmed)</p>
+            </div>
+
+            <!-- Pause or Skip Section -->
+            <div class="summary-section pause-section">
+              <span class="tiffin-label">Pause or skip (optional)</span>
+              <div class="pause-dates-grid">
+                <div>
+                  <label class="pause-sublabel" for="pause-from">From</label>
+                  <input type="date" id="pause-from" class="tiffin-input" />
+                </div>
+                <div>
+                  <label class="pause-sublabel" for="pause-to">To</label>
+                  <input type="date" id="pause-to" class="tiffin-input" />
+                </div>
+              </div>
+              <p class="summary-hint">Pausing is available where our kitchen supports it. Your request will be confirmed.</p>
+              <p class="tiffin-inline-error" id="pause-error" role="alert"></p>
+            </div>
+
+            <div class="summary-divider" aria-hidden="true"></div>
+
+            <!-- Live Total -->
+            <div class="summary-total">
+              <div>
+                <span class="summary-total__label">Total Price</span>
+                <span class="summary-total__note" id="summary-price-note">Placeholder pricing</span>
+              </div>
+              <strong class="summary-total__value" id="summary-total">₹0</strong>
+            </div>
+
+            <!-- Demo Acknowledgement Checkbox -->
+            <label class="demo-ack-check" for="demo-ack">
+              <input type="checkbox" id="demo-ack" />
+              <span>I understand this is a frontend demo and no payment is processed.</span>
+            </label>
+            <p class="tiffin-inline-error" id="demo-error" role="alert"></p>
+
+            <!-- Guest State Notice -->
+            <p class="guest-notice" id="guest-tiffin-notice" style="margin: 0.75rem 0;" hidden>
+              <a href="login.html">Log in</a> to save your tiffin plan, or continue as guest.
+            </p>
+
+            <button type="button" class="order-btn order-btn--primary order-btn--full summary-cta" id="confirm-btn">
+              <span>Confirm Subscription</span>
+              <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </button>
+
+            <div class="summary-confirmation" id="subscription-confirmation" hidden role="status" aria-live="polite">
+              <strong class="summary-confirmation__title">Plan Confirmed!</strong>
+              <p class="summary-confirmation__text" id="subscription-confirmation-text"></p>
+              <p class="summary-confirmation__note">Frontend demo only — no payment was processed.</p>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+    </div>
+
+    <!-- =================================================================
+         MY TIFFIN PLAN HISTORY (backed by localStorage "momsMagicTiffin")
+         ================================================================= -->
+    <section class="history-section" id="my-plan" aria-labelledby="my-plan-heading" hidden>
+      <div class="order-container">
+        <div class="history-card">
+          <div class="history-card__header">
+            <h2 class="history-card__title" id="my-plan-heading">My Tiffin Plan</h2>
+            <p class="history-card__subtitle" id="my-plan-subtitle">Your saved demo tiffin plans</p>
+          </div>
+          <p class="history-empty" id="my-plan-empty">No active tiffin plan</p>
+          <div class="history-list" id="my-plan-list" hidden></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Sheet Trigger Bar -->
+  <div class="mobile-summary-bar" id="mobile-summary-bar">
+    <div class="mobile-summary-bar__info">
+      <span class="mobile-summary-bar__count" id="mobile-summary-count">1 slot</span>
+      <strong class="mobile-summary-bar__total" id="mobile-summary-total">₹0</strong>
+    </div>
+    <button type="button" class="order-btn order-btn--primary order-btn--sm" id="mobile-summary-open-btn">
+      View Summary
+    </button>
+  </div>
+
+  <!-- =====================================================================
+       FOOTER (kept unchanged)
+       ===================================================================== -->
+  <footer class="order-footer tiffin-footer">
+    <div class="order-container order-footer__inner">
+      <div class="tiffin-footer__brand-group">
+        <a class="order-footer__brand" href="index.html">Mom's Magic</a>
+        <p class="tiffin-footer__copy">© 2025 Mom's Magic. All rights reserved.</p>
+        <p class="order-footer__attribution">
+          Food photos by <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer">Pexels</a>.
+        </p>
+      </div>
+      <nav aria-label="Footer navigation">
+        <ul class="order-footer__links">
+          <li><a href="order.html">Home</a></li>
+          <li><a href="explore.html">Explore Menu</a></li>
+          <li><a class="tiffin-footer__link--active" href="tiffin.html" aria-current="page">Daily Tiffin</a></li>
+          <li><a href="order.html#story">Our Story</a></li>
+          <li><a href="index.html#footer">Privacy Policy</a></li>
+          <li><a href="index.html#footer">Terms of Service</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- Subtle Toast Feedback -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Shared Helpers & Data (no duplicates; momsMagicCart is never touched) -->
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/data/images.js"></script>
+  <script src="assets/js/images.js"></script>
+  <script src="assets/data/todays-menu.js"></script>
+  <script src="assets/data/tiffin-options.js"></script>
+  <script src="tiffin.js"></script>
+</body>
+</html>

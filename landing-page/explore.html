@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Explore every homemade dish from Mom's Magic — from breakfast to dinner, salads, fresh fruits, and evening snacks." />
+  <title>Explore Menu — Mom's Magic</title>
+
+  <!-- Shared Fonts: Literata (editorial serif) & Plus Jakarta Sans (clean sans-serif) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Shared Variables, Header & Cards + Explore Page Styles -->
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="order.css" />
+  <link rel="stylesheet" href="explore.css" />
+</head>
+<body class="order-page explore-page">
+
+  <!-- =====================================================================
+       STICKY NAVIGATION HEADER (shared with order.html)
+       ===================================================================== -->
+  <header class="order-header" id="top">
+    <nav class="order-nav" aria-label="Explore page navigation">
+      <div class="order-nav__inner">
+        <a class="order-nav__brand" href="index.html">Mom's Magic</a>
+
+        <!-- Location Input -->
+        <div class="order-nav__location">
+          <svg class="order-nav__input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+          <input
+            type="text"
+            id="location-input"
+            class="order-nav__input"
+            placeholder="Enter your hostel or area"
+            aria-label="Enter your hostel or area"
+          />
+        </div>
+
+        <!-- Mobile Right Controls: Cart + Hamburger -->
+        <div class="order-nav__mobile-controls">
+          <button
+            type="button"
+            class="cart-trigger"
+            id="cart-open-btn-mobile"
+            aria-label="Open cart"
+            aria-controls="cart-drawer"
+            aria-expanded="false"
+          >
+            <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
+            <span class="cart-trigger__badge" data-cart-count>0</span>
+          </button>
+
+          <button
+            type="button"
+            class="order-nav__toggle"
+            id="explore-menu-toggle"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="explore-menu-links"
+          >
+            <span class="order-nav__toggle-bar" aria-hidden="true"></span>
+            <span class="order-nav__toggle-bar" aria-hidden="true"></span>
+            <span class="order-nav__toggle-bar" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <!-- Live Search Bar -->
+        <div class="order-nav__search">
+          <svg class="order-nav__input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="search"
+            id="search-input"
+            class="order-nav__input order-nav__input--search"
+            placeholder="Search homemade meals or dishes..."
+            aria-label="Search homemade meals or dishes"
+          />
+        </div>
+
+        <!-- Nav Links, Auth Actions / Profile Circle & Desktop Cart -->
+        <div class="order-nav__menu" id="explore-menu-links">
+          <ul class="order-nav__links">
+            <li><a class="order-nav__link" href="order.html">Home</a></li>
+            <li><a class="order-nav__link explore-nav__link--active" href="explore.html" aria-current="page">Explore Menu</a></li>
+            <li><a class="order-nav__link" href="tiffin.html">Daily Tiffin</a></li>
+          </ul>
+
+          <div class="order-nav__actions">
+            <a class="order-btn order-btn--outline order-btn--sm" href="login.html">Login</a>
+            <a class="order-btn order-btn--primary order-btn--sm" href="signup.html">Sign Up</a>
+
+            <button
+              type="button"
+              class="cart-trigger cart-trigger--desktop"
+              id="cart-open-btn"
+              aria-label="Open cart"
+              aria-controls="cart-drawer"
+              aria-expanded="false"
+            >
+              <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="8" cy="21" r="1" />
+                <circle cx="19" cy="21" r="1" />
+                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+              </svg>
+              <span class="cart-trigger__badge" data-cart-count>0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main class="explore-main">
+    <div class="order-container">
+
+      <!-- =================================================================
+           PAGE HEADER
+           ================================================================= -->
+      <section class="explore-hero" aria-labelledby="explore-heading">
+        <h1 class="explore-hero__title" id="explore-heading">Explore Menu</h1>
+        <p class="explore-hero__subtitle">Browse every homemade dish, from breakfast to dinner.</p>
+      </section>
+
+      <!-- =================================================================
+           CATEGORY PILL TABS
+           ================================================================= -->
+      <nav class="explore-tabs-wrap" aria-label="Dish categories">
+        <div class="explore-tabs" id="category-tabs" role="tablist" aria-label="Filter dishes by category">
+          <!-- Populated from assets/data/dishes.js -->
+        </div>
+      </nav>
+
+      <!-- =================================================================
+           FEATURED STRIP — "Chef's Picks"
+           ================================================================= -->
+      <section class="featured-section" id="featured-section" aria-labelledby="featured-heading">
+        <div class="featured-section__header">
+          <h2 class="featured-section__title" id="featured-heading">Chef's Picks</h2>
+          <span class="featured-section__hint">Placeholder selections</span>
+        </div>
+        <div class="featured-row" id="featured-row">
+          <!-- Rendered from DISHES where featured === true -->
+        </div>
+      </section>
+
+      <!-- =================================================================
+           FILTER SIDEBAR + DISH GRID
+           ================================================================= -->
+      <section class="explore-catalog" id="catalog" aria-label="Menu catalogue">
+        <div class="explore-layout">
+
+          <!-- Left Sidebar (Desktop) / Collapsible Panel (Mobile) -->
+          <aside class="explore-sidebar" aria-label="Filters">
+            <button
+              type="button"
+              class="filters-mobile-toggle"
+              id="filters-mobile-toggle"
+              aria-expanded="false"
+              aria-controls="filter-panel"
+            >
+              <span class="filters-mobile-toggle__left">
+                <svg class="filters-mobile-toggle__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="4" y1="6" x2="20" y2="6" />
+                  <line x1="7" y1="12" x2="17" y2="12" />
+                  <line x1="10" y1="18" x2="14" y2="18" />
+                </svg>
+                <span>Filters &amp; Sort</span>
+              </span>
+              <svg class="filters-mobile-toggle__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
+
+            <div class="filter-panel" id="filter-panel">
+              <div class="filter-panel__header">
+                <h2 class="filter-panel__title">Filters</h2>
+                <button type="button" class="filter-panel__clear" id="clear-filters-btn">
+                  Clear all
+                </button>
+              </div>
+
+              <!-- Dietary Toggles (Non-Veg shown automatically when dishes.js has non-veg dishes) -->
+              <div class="filter-group">
+                <span class="filter-group__label">Dietary</span>
+                <div class="filter-toggle-list">
+                  <button type="button" class="filter-toggle" id="filter-veg" aria-pressed="false">
+                    <span class="filter-toggle__left">
+                      <span class="diet-dot diet-dot--veg" aria-hidden="true"></span>
+                      <span>Pure Veg</span>
+                    </span>
+                    <span class="filter-toggle__indicator" aria-hidden="true"></span>
+                  </button>
+
+                  <button type="button" class="filter-toggle" id="filter-nonveg" aria-pressed="false" hidden>
+                    <span class="filter-toggle__left">
+                      <span class="diet-dot diet-dot--nonveg" aria-hidden="true"></span>
+                      <span>Non-Veg</span>
+                    </span>
+                    <span class="filter-toggle__indicator" aria-hidden="true"></span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Availability Toggle -->
+              <div class="filter-group">
+                <span class="filter-group__label">Availability</span>
+                <button type="button" class="filter-toggle" id="filter-available" aria-pressed="false">
+                  <span class="filter-toggle__left">
+                    <span>Available now only</span>
+                  </span>
+                  <span class="filter-toggle__indicator" aria-hidden="true"></span>
+                </button>
+              </div>
+
+              <!-- Budget Select -->
+              <div class="filter-group">
+                <label class="filter-group__label" for="filter-budget">Budget</label>
+                <select class="explore-select" id="filter-budget">
+                  <option value="">Any</option>
+                  <option value="under-100">Under ₹100</option>
+                  <option value="100-200">₹100–₹200</option>
+                  <option value="above-200">Above ₹200</option>
+                </select>
+              </div>
+
+              <!-- Meal Type Multi-Select Pill -->
+              <div class="filter-group">
+                <span class="filter-group__label">Meal Type</span>
+                <button
+                  type="button"
+                  class="filter-chip filter-chip--dropdown filter-chip--full"
+                  id="filter-meal-type-btn"
+                  aria-haspopup="dialog"
+                  aria-expanded="false"
+                >
+                  <span data-meal-type-label>Meal Type: All</span>
+                  <svg class="filter-chip__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </button>
+              </div>
+
+              <!-- Sort Select -->
+              <div class="filter-group">
+                <label class="filter-group__label" for="filter-sort">Sort</label>
+                <select class="explore-select" id="filter-sort">
+                  <option value="recommended">Recommended</option>
+                  <option value="price-asc">Price low to high</option>
+                  <option value="price-desc">Price high to low</option>
+                  <option value="name-asc">Name A–Z</option>
+                </select>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Dish Grid Column -->
+          <div class="explore-results">
+            <div class="explore-results__bar">
+              <p class="explore-results__count" id="results-count" aria-live="polite">Showing 0 dishes</p>
+              <p class="explore-results__summary" id="active-filter-label">All categories</p>
+            </div>
+
+            <div class="explore-grid" id="explore-grid">
+              <!-- Dish cards rendered dynamically by explore.js -->
+            </div>
+
+            <div class="explore-empty" id="empty-state" hidden>
+              <p class="explore-empty__title">No dishes match these filters. Try clearing them.</p>
+              <button type="button" class="order-btn order-btn--primary" id="empty-clear-btn">Clear all</button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- =================================================================
+           CALL TO ACTION BANNER
+           ================================================================= -->
+      <section class="explore-cta-section" aria-labelledby="explore-cta-heading">
+        <div class="explore-cta-card">
+          <div>
+            <h2 class="explore-cta-card__title" id="explore-cta-heading">Want a meal every day? Build your Daily Tiffin.</h2>
+            <p class="explore-cta-card__text">Pick your meals, spice level, and delivery schedule with flexible weekly or monthly plans.</p>
+          </div>
+          <a class="order-btn order-btn--primary" href="tiffin.html">
+            <span>Build Daily Tiffin</span>
+            <svg class="icon icon--xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </a>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       FOOTER (shared style + Pexels attribution)
+       ===================================================================== -->
+  <footer class="order-footer">
+    <div class="order-container order-footer__inner">
+      <div class="explore-footer__brand-group">
+        <a class="order-footer__brand" href="index.html">Mom's Magic</a>
+        <p class="explore-footer__copy">
+          Food photos by <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer">Pexels</a>.
+        </p>
+      </div>
+      <nav aria-label="Footer navigation">
+        <ul class="order-footer__links">
+          <li><a href="order.html">Home</a></li>
+          <li><a class="explore-footer__link--active" href="explore.html" aria-current="page">Explore Menu</a></li>
+          <li><a href="tiffin.html">Daily Tiffin</a></li>
+          <li><a href="order.html#story">Our Story</a></li>
+          <li><a href="login.html">Login</a></li>
+          <li><a href="signup.html">Sign Up</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       CUSTOMISE YOUR THALI MODAL (shared markup with order.html)
+       ===================================================================== -->
+  <div class="modal-backdrop" id="customise-backdrop" hidden>
+    <div
+      class="modal"
+      id="customise-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="customise-title"
+    >
+      <div class="modal__header">
+        <div>
+          <span class="modal__eyebrow">Customise Your Thali</span>
+          <h2 class="modal__title" id="customise-title">Dish Name</h2>
+        </div>
+        <button type="button" class="icon-close-btn" id="customise-close-btn" aria-label="Close customisation modal">
+          <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal__body" id="customise-body">
+        <div class="custom-group">
+          <div class="custom-group__row">
+            <div>
+              <h3 class="custom-group__title">Rotis</h3>
+              <p class="custom-group__hint" id="roti-hint">Default 2 included</p>
+            </div>
+            <div class="stepper" role="group" aria-label="Number of rotis">
+              <button type="button" class="stepper__btn" id="roti-dec" aria-label="Decrease rotis">−</button>
+              <span class="stepper__value" id="roti-count">2</span>
+              <button type="button" class="stepper__btn" id="roti-inc" aria-label="Increase rotis">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="custom-group">
+          <h3 class="custom-group__title">Rice</h3>
+          <div class="option-pills" id="rice-options"></div>
+        </div>
+
+        <div class="custom-group">
+          <div class="custom-group__row">
+            <h3 class="custom-group__title">Dal</h3>
+            <div class="option-pills" id="dal-toggle">
+              <button type="button" class="pill-btn is-selected" data-dal-include="yes">Yes</button>
+              <button type="button" class="pill-btn" data-dal-include="no">No</button>
+            </div>
+          </div>
+          <div class="option-pills custom-sub-options" id="dal-type-options"></div>
+        </div>
+
+        <div class="custom-group">
+          <h3 class="custom-group__title">Sabzi</h3>
+          <div class="option-list" id="sabzi-options"></div>
+        </div>
+
+        <div class="custom-group custom-group--split">
+          <div class="custom-toggle-box">
+            <div>
+              <h3 class="custom-group__title">Salad</h3>
+              <p class="custom-group__hint" id="salad-price-hint"></p>
+            </div>
+            <div class="option-pills" id="salad-toggle">
+              <button type="button" class="pill-btn" data-salad="yes">Yes</button>
+              <button type="button" class="pill-btn is-selected" data-salad="no">No</button>
+            </div>
+          </div>
+
+          <div class="custom-toggle-box">
+            <div>
+              <h3 class="custom-group__title">Curd</h3>
+              <p class="custom-group__hint" id="curd-price-hint"></p>
+            </div>
+            <div class="option-pills" id="curd-toggle">
+              <button type="button" class="pill-btn" data-curd="yes">Yes</button>
+              <button type="button" class="pill-btn is-selected" data-curd="no">No</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="custom-group">
+          <h3 class="custom-group__title">Additional Items</h3>
+          <div class="option-list" id="addons-options"></div>
+        </div>
+      </div>
+
+      <div class="modal__footer">
+        <div class="modal__total">
+          <span class="modal__total-label">Total Price</span>
+          <strong class="modal__total-value" id="customise-total">₹0</strong>
+        </div>
+        <button type="button" class="order-btn order-btn--primary" id="customise-add-btn">
+          Add to Cart
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       CART DRAWER & CHECKOUT FORM (synced with order.html via momsMagicCart)
+       ===================================================================== -->
+  <div class="drawer-backdrop" id="cart-backdrop" hidden></div>
+
+  <aside
+    class="cart-drawer"
+    id="cart-drawer"
+    aria-label="Shopping cart"
+    aria-hidden="true"
+  >
+    <div class="cart-drawer__header">
+      <h2 class="cart-drawer__title">Your Cart</h2>
+      <button type="button" class="icon-close-btn" id="cart-close-btn" aria-label="Close cart">
+        <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="cart-drawer__body" id="cart-body">
+      <div class="cart-items" id="cart-items"></div>
+
+      <div class="cart-empty" id="cart-empty">
+        <p class="cart-empty__title">Your cart is empty</p>
+        <p class="cart-empty__text">Add a homemade dish or customise a thali to get started.</p>
+      </div>
+
+      <form class="checkout-form" id="checkout-form" hidden novalidate>
+        <h3 class="checkout-form__title">Delivery Details</h3>
+
+        <div class="order-field">
+          <label class="order-label" for="checkout-name">Name</label>
+          <input class="order-input" id="checkout-name" name="name" type="text" placeholder="Your full name" required />
+          <p class="order-error" id="checkout-name-error" role="alert"></p>
+        </div>
+
+        <div class="order-field">
+          <label class="order-label" for="checkout-email">Email</label>
+          <input class="order-input" id="checkout-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          <p class="order-error" id="checkout-email-error" role="alert"></p>
+        </div>
+
+        <div class="order-field">
+          <label class="order-label" for="checkout-phone">Phone</label>
+          <input class="order-input" id="checkout-phone" name="phone" type="tel" placeholder="10-digit mobile number" required />
+          <p class="order-error" id="checkout-phone-error" role="alert"></p>
+        </div>
+
+        <div class="order-field">
+          <label class="order-label" for="checkout-address">Delivery Address</label>
+          <textarea class="order-input order-textarea" id="checkout-address" name="address" rows="3" placeholder="Hostel name, room number, or street address" required></textarea>
+          <p class="order-error" id="checkout-address-error" role="alert"></p>
+        </div>
+
+        <button type="submit" class="order-btn order-btn--primary order-btn--full">
+          Place Order
+        </button>
+
+        <p class="checkout-note">Payment is not connected yet.</p>
+      </form>
+
+      <div class="order-confirmation" id="order-confirmation" hidden role="status" aria-live="polite">
+        <div class="order-confirmation__icon" aria-hidden="true">
+          <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        </div>
+        <h3 class="order-confirmation__title">Order Saved!</h3>
+        <p class="order-confirmation__text" id="order-confirmation-text"></p>
+        <p class="checkout-note">Payment is not connected yet.</p>
+      </div>
+    </div>
+
+    <div class="cart-drawer__footer" id="cart-footer">
+      <div class="cart-subtotal">
+        <span>Subtotal</span>
+        <strong id="cart-subtotal">₹0</strong>
+      </div>
+      <p class="guest-notice" id="guest-order-notice" hidden>
+        <a href="login.html">Log in</a> to save your orders and tiffin plan, or continue as guest.
+      </p>
+      <button type="button" class="order-btn order-btn--primary order-btn--full" id="checkout-toggle-btn">
+        Proceed to Checkout
+      </button>
+    </div>
+  </aside>
+
+  <!-- Subtle Toast Feedback -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Shared Data & Helpers (reused, not duplicated) -->
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/data/dishes.js"></script>
+  <script src="assets/js/meal-filter.js"></script>
+  <script src="assets/data/images.js"></script>
+  <script src="assets/js/images.js"></script>
+  <script src="explore.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 534" width="800" height="534" role="img" aria-label="Placeholder image for steamed homemade momos">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff1ec"/>
+      <stop offset="55%" stop-color="#ffe9e2"/>
+      <stop offset="100%" stop-color="#f3d3c7"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="534" fill="url(#bg)"/>
+  <circle cx="140" cy="110" r="120" fill="#ffdbcf" opacity="0.5"/>
+  <circle cx="670" cy="430" r="140" fill="#ffddb5" opacity="0.45"/>
+  <rect x="28" y="28" width="744" height="478" rx="20" fill="none" stroke="#c89e8e" stroke-width="2" stroke-dasharray="10 8" opacity="0.7"/>
+  <g transform="translate(400, 224)" fill="none" stroke="#9f3c16" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="-44" y="-34" width="88" height="68" rx="10" fill="#fff8f6" stroke="#9f3c16"/>
+    <circle cx="-18" cy="-12" r="7" fill="#ffdbcf"/>
+    <path d="M-38 22 L-12 -2 L8 14 L22 2 L38 22"/>
+  </g>
+  <text x="400" y="302" text-anchor="middle" font-family="Georgia, serif" font-size="26" font-weight="600" fill="#3f2c24">Homemade Momos</text>
+  <text x="400" y="334" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="500" fill="#57423b">Image Placeholder · 800 × 534 px (3:2)</text>
+  <text x="400" y="362" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#8a726a">Steamed momos in a bamboo steamer with red tomato chutney</text>
+</svg>

@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Order fresh homemade meals, daily tiffins, salads, fruits, and evening snacks from Mom's Magic." />
+  <title>Order Now — Mom's Magic</title>
+
+  <!-- Shared Fonts: Literata (editorial serif) & Plus Jakarta Sans (clean sans-serif) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Shared Variables & Base Styles + Order Page Styles -->
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="order.css" />
+</head>
+<body class="order-page">
+
+  <!-- =====================================================================
+       SECTION 1: STICKY NAVIGATION HEADER
+       Logo, location input, live search bar, nav links, auth buttons & cart
+       ===================================================================== -->
+  <header class="order-header" id="top">
+    <nav class="order-nav" aria-label="Order page navigation">
+      <div class="order-nav__inner">
+        <!-- Brand Logo -->
+        <a class="order-nav__brand" href="index.html">Mom's Magic</a>
+
+        <!-- Location Text Input (no claimed service areas) -->
+        <div class="order-nav__location">
+          <svg class="order-nav__input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+            <circle cx="12" cy="10" r="3" />
+          </svg>
+          <input
+            type="text"
+            id="location-input"
+            class="order-nav__input"
+            placeholder="Enter your hostel or area"
+            aria-label="Enter your hostel or area"
+          />
+        </div>
+
+        <!-- Mobile Right Controls: Cart + Hamburger -->
+        <div class="order-nav__mobile-controls">
+          <button
+            type="button"
+            class="cart-trigger"
+            id="cart-open-btn-mobile"
+            aria-label="Open cart"
+            aria-controls="cart-drawer"
+            aria-expanded="false"
+          >
+            <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="8" cy="21" r="1" />
+              <circle cx="19" cy="21" r="1" />
+              <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+            </svg>
+            <span class="cart-trigger__badge" data-cart-count>0</span>
+          </button>
+
+          <button
+            type="button"
+            class="order-nav__toggle"
+            id="order-menu-toggle"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            aria-controls="order-menu-links"
+          >
+            <span class="order-nav__toggle-bar" aria-hidden="true"></span>
+            <span class="order-nav__toggle-bar" aria-hidden="true"></span>
+            <span class="order-nav__toggle-bar" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <!-- Live Search Bar (always visible on mobile & desktop) -->
+        <div class="order-nav__search">
+          <svg class="order-nav__input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input
+            type="search"
+            id="search-input"
+            class="order-nav__input order-nav__input--search"
+            placeholder="Search homemade meals or dishes..."
+            aria-label="Search homemade meals or dishes"
+          />
+        </div>
+
+        <!-- Desktop Links & Collapsible Mobile Drawer Links -->
+        <div class="order-nav__menu" id="order-menu-links">
+          <ul class="order-nav__links">
+            <li><a class="order-nav__link order-nav__link--active" href="order.html" aria-current="page">Home</a></li>
+            <li><a class="order-nav__link" href="explore.html">Explore Menu</a></li>
+            <li><a class="order-nav__link" href="tiffin.html">Daily Tiffin</a></li>
+          </ul>
+
+          <div class="order-nav__actions">
+            <a class="order-btn order-btn--outline order-btn--sm" href="login.html">Login</a>
+            <a class="order-btn order-btn--primary order-btn--sm" href="signup.html">Sign Up</a>
+
+            <button
+              type="button"
+              class="cart-trigger cart-trigger--desktop"
+              id="cart-open-btn"
+              aria-label="Open cart"
+              aria-controls="cart-drawer"
+              aria-expanded="false"
+            >
+              <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="8" cy="21" r="1" />
+                <circle cx="19" cy="21" r="1" />
+                <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" />
+              </svg>
+              <span class="cart-trigger__badge" data-cart-count>0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- =====================================================================
+         SECTION 2: FOOD DISCOVERY (CIRCULAR CATEGORIES)
+         ===================================================================== -->
+    <section class="discovery" aria-labelledby="discovery-heading">
+      <div class="order-container">
+        <div class="discovery__header">
+          <p class="order-greeting" id="order-greeting" hidden></p>
+          <h1 class="discovery__title" id="discovery-heading">What Are You Craving Today?</h1>
+          <p class="discovery__subtitle">Fresh homemade goodness for every moment of your day.</p>
+        </div>
+
+        <div class="categories-row" id="categories-row" role="list" aria-label="Meal categories">
+          <!-- Rendered dynamically from assets/data/dishes.js -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 3: COMBINED FILTER BAR
+         Pure Veg, Available now only, Budget, Meal Type (multi-select), Clear all
+         ===================================================================== -->
+    <section class="filters-section" aria-label="Filter dishes">
+      <div class="order-container">
+        <div class="filters-bar">
+          <!-- Pure Veg Toggle -->
+          <button
+            type="button"
+            class="filter-chip"
+            id="filter-veg"
+            aria-pressed="false"
+          >
+            <span class="diet-dot diet-dot--veg" aria-hidden="true"></span>
+            <span>Pure Veg</span>
+          </button>
+
+          <!-- Non-Veg Toggle (placed right after Pure Veg; shown only when dishes.js has non-veg dishes) -->
+          <button
+            type="button"
+            class="filter-chip"
+            id="filter-nonveg"
+            aria-pressed="false"
+            hidden
+          >
+            <span class="diet-dot diet-dot--nonveg" aria-hidden="true"></span>
+            <span>Non-Veg</span>
+          </button>
+
+          <!-- Availability Toggle -->
+          <button
+            type="button"
+            class="filter-chip"
+            id="filter-available"
+            aria-pressed="false"
+          >
+            <span>Available now only</span>
+          </button>
+
+          <!-- Budget Select -->
+          <label class="filter-select-wrap">
+            <span class="sr-only">Budget</span>
+            <select class="filter-select" id="filter-budget" aria-label="Filter by budget">
+              <option value="">Budget: All</option>
+              <option value="under-100">Under ₹100</option>
+              <option value="100-200">₹100–₹200</option>
+              <option value="above-200">Above ₹200</option>
+            </select>
+          </label>
+
+          <!-- Meal Type Multi-Select Pill (cuisine + meal style checkboxes) -->
+          <button
+            type="button"
+            class="filter-chip filter-chip--dropdown"
+            id="filter-meal-type-btn"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+          >
+            <span data-meal-type-label>Meal Type: All</span>
+            <svg class="filter-chip__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+
+          <!-- Clear All -->
+          <button type="button" class="filter-clear" id="clear-filters-btn">
+            Clear all
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 4: FOOD LISTINGS GRID
+         ===================================================================== -->
+    <section class="listings" id="menu" aria-labelledby="listings-heading">
+      <div class="order-container">
+        <div class="listings__header">
+          <div>
+            <h2 class="listings__title" id="listings-heading">Today's Homemade Favourites</h2>
+            <p class="listings__subtitle" id="active-filter-label">Showing all dishes</p>
+          </div>
+          <span class="listings__count" id="results-count" aria-live="polite"></span>
+        </div>
+
+        <div class="dish-grid" id="dish-grid">
+          <!-- Dish cards rendered dynamically by order.js -->
+        </div>
+
+        <div class="empty-state" id="empty-state" hidden>
+          <p class="empty-state__title">No dishes match these filters. Try clearing them.</p>
+          <button type="button" class="order-btn order-btn--primary" id="empty-clear-btn">Clear all</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 7: WHY MOM'S MAGIC?
+         Three cards with minimal icons, warm photos, and short descriptions
+         ===================================================================== -->
+    <section class="why-section" aria-labelledby="why-heading">
+      <div class="order-container">
+        <h2 class="why-section__title" id="why-heading">Because Every Bite Should Feel Like Home.</h2>
+
+        <div class="why-grid">
+          <article class="why-card">
+            <div class="why-card__media">
+              <img
+                src="assets/why/made-with-love.jpg"
+                data-photo-key="made-with-love"
+                data-photo-label="Made with Love"
+                alt="Smiling mother and daughter mixing dough together in a warm kitchen"
+                width="960"
+                height="540"
+                loading="lazy"
+              />
+            </div>
+            <div class="why-card__body">
+              <div class="why-card__heading">
+                <svg class="why-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                </svg>
+                <h3>Made with Love</h3>
+              </div>
+              <p class="why-card__text">
+                Thoughtful, homestyle cooking focused on simple ingredients, clean preparation, and genuine warmth.
+              </p>
+            </div>
+          </article>
+
+          <article class="why-card">
+            <div class="why-card__media">
+              <img
+                src="assets/why/homemade-taste.jpg"
+                data-photo-key="homemade-taste"
+                data-photo-label="Homemade Taste"
+                alt="Warm creamy bowl of homemade vegetable soup garnished with fresh herbs on a wooden table"
+                width="960"
+                height="540"
+                loading="lazy"
+              />
+            </div>
+            <div class="why-card__body">
+              <div class="why-card__heading">
+                <svg class="why-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 12h16a8 8 0 0 1-16 0Z" />
+                  <path d="M9 20h6" />
+                  <path d="M9 8c0-1.2 1-1.6 1-2.8" />
+                  <path d="M14 8c0-1.2 1-1.6 1-2.8" />
+                </svg>
+                <h3>Homemade Taste</h3>
+              </div>
+              <p class="why-card__text">
+                Balanced, everyday flavours inspired by familiar recipes you look forward to eating.
+              </p>
+            </div>
+          </article>
+
+          <article class="why-card">
+            <div class="why-card__media">
+              <img
+                src="assets/why/comfort-of-home.jpg"
+                data-photo-key="comfort-of-home"
+                data-photo-label="Comfort of Home"
+                alt="Warm bowl of comfort soup with crusty bread beside a glowing fireplace"
+                width="960"
+                height="540"
+                loading="lazy"
+              />
+            </div>
+            <div class="why-card__body">
+              <div class="why-card__heading">
+                <svg class="why-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+                  <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                </svg>
+                <h3>Comfort of Home</h3>
+              </div>
+              <p class="why-card__text">
+                Easy ordering designed for students living away from home who simply want a comforting meal.
+              </p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 8: OUR STORY
+         Warm placeholder copy ready for future editing
+         ===================================================================== -->
+    <section class="story-section" id="story" aria-labelledby="story-heading">
+      <div class="order-container">
+        <div class="story-card">
+          <div class="story-card__media">
+            <img
+              src="assets/why/our-story.jpg"
+              data-photo-key="our-story"
+              data-photo-label="Our Story"
+              alt="Smiling Indian mother in a striped apron cooking homemade food in a warm sunlit kitchen"
+              width="960"
+              height="540"
+              loading="lazy"
+            />
+          </div>
+          <div class="story-card__content">
+            <span class="story-card__eyebrow">Our Story</span>
+            <h2 class="story-card__title" id="story-heading">Bringing Mom's Kitchen to Your Hostel Door</h2>
+            <p class="story-card__text">
+              Every student who leaves home for college knows the feeling — busy mornings, late-night classes, and the quiet craving for soft rotis, warm dal, and the kind of comfort no restaurant can replicate.
+            </p>
+            <p class="story-card__text" style="margin-top: 0.85rem;">
+              That is why we built Mom's Magic. Every meal is freshly prepared in small batches with honest ingredients, familiar everyday spices, and the same care a mother puts into her own kitchen — brought warm to your hostel or PG door so that even miles away, every bite feels like home.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         MY ORDERS HISTORY (placeholder backed by localStorage)
+         ===================================================================== -->
+    <section class="history-section" id="my-orders" aria-labelledby="my-orders-heading" hidden>
+      <div class="order-container">
+        <div class="history-card">
+          <div class="history-card__header">
+            <h2 class="history-card__title" id="my-orders-heading">My Orders</h2>
+            <p class="history-card__subtitle" id="my-orders-subtitle">Your saved demo orders</p>
+          </div>
+          <p class="history-empty" id="my-orders-empty">No orders yet</p>
+          <div class="history-list" id="my-orders-list" hidden></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =====================================================================
+       FOOTER (SIMPLE)
+       ===================================================================== -->
+  <footer class="order-footer">
+    <div class="order-container order-footer__inner">
+      <a class="order-footer__brand" href="index.html">Mom's Magic</a>
+      <nav aria-label="Footer navigation">
+        <ul class="order-footer__links">
+          <li><a href="order.html" aria-current="page">Home</a></li>
+          <li><a href="explore.html">Explore Menu</a></li>
+          <li><a href="tiffin.html">Daily Tiffin</a></li>
+          <li><a href="login.html">Login</a></li>
+          <li><a href="signup.html">Sign Up</a></li>
+        </ul>
+      </nav>
+      <p class="order-footer__attribution">
+        Food photos by <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer">Pexels</a>.
+      </p>
+    </div>
+  </footer>
+
+  <!-- =====================================================================
+       SECTION 6: CUSTOMISE YOUR THALI MODAL
+       ===================================================================== -->
+  <div class="modal-backdrop" id="customise-backdrop" hidden>
+    <div
+      class="modal"
+      id="customise-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="customise-title"
+    >
+      <div class="modal__header">
+        <div>
+          <span class="modal__eyebrow">Customise Your Thali</span>
+          <h2 class="modal__title" id="customise-title">Dish Name</h2>
+        </div>
+        <button type="button" class="icon-close-btn" id="customise-close-btn" aria-label="Close customisation modal">
+          <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal__body" id="customise-body">
+        <!-- Rotis Stepper (0–6, default 2) -->
+        <div class="custom-group">
+          <div class="custom-group__row">
+            <div>
+              <h3 class="custom-group__title">Rotis</h3>
+              <p class="custom-group__hint" id="roti-hint">Default 2 included</p>
+            </div>
+            <div class="stepper" role="group" aria-label="Number of rotis">
+              <button type="button" class="stepper__btn" id="roti-dec" aria-label="Decrease rotis">−</button>
+              <span class="stepper__value" id="roti-count">2</span>
+              <button type="button" class="stepper__btn" id="roti-inc" aria-label="Increase rotis">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rice Choice -->
+        <div class="custom-group">
+          <h3 class="custom-group__title">Rice</h3>
+          <div class="option-pills" id="rice-options"></div>
+        </div>
+
+        <!-- Dal Yes/No + Plain/Tadka -->
+        <div class="custom-group">
+          <div class="custom-group__row">
+            <h3 class="custom-group__title">Dal</h3>
+            <div class="option-pills" id="dal-toggle">
+              <button type="button" class="pill-btn is-selected" data-dal-include="yes">Yes</button>
+              <button type="button" class="pill-btn" data-dal-include="no">No</button>
+            </div>
+          </div>
+          <div class="option-pills custom-sub-options" id="dal-type-options"></div>
+        </div>
+
+        <!-- Sabzi Choice (2 placeholder options) -->
+        <div class="custom-group">
+          <h3 class="custom-group__title">Sabzi</h3>
+          <div class="option-list" id="sabzi-options"></div>
+        </div>
+
+        <!-- Salad & Curd Toggles -->
+        <div class="custom-group custom-group--split">
+          <div class="custom-toggle-box">
+            <div>
+              <h3 class="custom-group__title">Salad</h3>
+              <p class="custom-group__hint" id="salad-price-hint"></p>
+            </div>
+            <div class="option-pills" id="salad-toggle">
+              <button type="button" class="pill-btn" data-salad="yes">Yes</button>
+              <button type="button" class="pill-btn is-selected" data-salad="no">No</button>
+            </div>
+          </div>
+
+          <div class="custom-toggle-box">
+            <div>
+              <h3 class="custom-group__title">Curd</h3>
+              <p class="custom-group__hint" id="curd-price-hint"></p>
+            </div>
+            <div class="option-pills" id="curd-toggle">
+              <button type="button" class="pill-btn" data-curd="yes">Yes</button>
+              <button type="button" class="pill-btn is-selected" data-curd="no">No</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Additional Items Checkboxes -->
+        <div class="custom-group">
+          <h3 class="custom-group__title">Additional Items</h3>
+          <div class="option-list" id="addons-options"></div>
+        </div>
+      </div>
+
+      <div class="modal__footer">
+        <div class="modal__total">
+          <span class="modal__total-label">Total Price</span>
+          <strong class="modal__total-value" id="customise-total">₹0</strong>
+        </div>
+        <button type="button" class="order-btn order-btn--primary" id="customise-add-btn">
+          Add to Cart
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       CART DRAWER & CHECKOUT FORM (RIGHT SIDE)
+       ===================================================================== -->
+  <div class="drawer-backdrop" id="cart-backdrop" hidden></div>
+
+  <aside
+    class="cart-drawer cart-drawer--blinkit"
+    id="cart-drawer"
+    aria-label="Shopping cart"
+    aria-hidden="true"
+  >
+    <div class="cart-drawer__header">
+      <div class="cart-drawer__title-group">
+        <button type="button" class="cart-back-btn" id="cart-close-btn" aria-label="Close cart">
+          <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5" />
+            <path d="m12 19-7-7 7-7" />
+          </svg>
+        </button>
+        <h2 class="cart-drawer__title" id="cart-drawer-title">My Cart</h2>
+      </div>
+    </div>
+
+    <div class="cart-drawer__body cart-drawer__body--cards" id="cart-body">
+      <!-- Shipment / Prep Card -->
+      <div class="cart-card cart-shipment" id="cart-shipment" hidden>
+        <span class="cart-shipment__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <polyline points="12 7 12 12 15.5 14" />
+          </svg>
+        </span>
+        <div>
+          <p class="cart-shipment__title">Freshly cooked home meals</p>
+          <p class="cart-shipment__subtitle" id="cart-shipment-count">Shipment of 0 items</p>
+        </div>
+      </div>
+
+      <!-- Cart Items Card -->
+      <div class="cart-card cart-items-card" id="cart-items-card" hidden>
+        <div class="cart-items" id="cart-items"></div>
+      </div>
+
+      <!-- Bill Details Card -->
+      <div class="cart-card cart-bill" id="cart-bill" hidden>
+        <h3 class="cart-card__heading">Bill details</h3>
+        <div class="cart-bill__row">
+          <span class="cart-bill__label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="8" y1="13" x2="16" y2="13" />
+              <line x1="8" y1="17" x2="13" y2="17" />
+            </svg>
+            <span>Items total</span>
+          </span>
+          <span class="cart-bill__value" id="bill-items-total">₹0</span>
+        </div>
+        <div class="cart-bill__row">
+          <span class="cart-bill__label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="18.5" cy="17.5" r="3.5" />
+              <circle cx="5.5" cy="17.5" r="3.5" />
+              <circle cx="15" cy="5" r="1" />
+              <path d="M12 17.5V14l-3-3 4-3 2 3h2" />
+            </svg>
+            <span>Delivery charge</span>
+          </span>
+          <span class="cart-bill__value cart-bill__value--free">Free (demo)</span>
+        </div>
+        <div class="cart-bill__row" id="bill-tip-row" hidden>
+          <span class="cart-bill__label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+            </svg>
+            <span>Delivery partner tip</span>
+          </span>
+          <span class="cart-bill__value" id="bill-tip-value">₹0</span>
+        </div>
+        <div class="cart-bill__divider" aria-hidden="true"></div>
+        <div class="cart-bill__row cart-bill__row--total">
+          <span>Grand total</span>
+          <strong id="bill-grand-total">₹0</strong>
+        </div>
+      </div>
+
+      <!-- Tip Your Delivery Partner Card (logged-in view) -->
+      <div class="cart-card cart-tip-card" id="cart-tip-card" hidden>
+        <h3 class="cart-card__heading">Tip your delivery partner</h3>
+        <p class="cart-tip__text">
+          Your kindness means a lot! 100% of your tip goes directly to your delivery partner.
+        </p>
+        <div class="tip-pills" id="tip-pills" role="group" aria-label="Select delivery partner tip">
+          <button type="button" class="tip-pill" data-tip="20" aria-pressed="false">₹20</button>
+          <button type="button" class="tip-pill" data-tip="30" aria-pressed="false">₹30</button>
+          <button type="button" class="tip-pill" data-tip="50" aria-pressed="false">₹50</button>
+          <button type="button" class="tip-pill" data-tip="custom" aria-pressed="false">Custom</button>
+        </div>
+        <div class="tip-custom-wrap" id="tip-custom-wrap" hidden>
+          <span class="tip-custom-prefix" aria-hidden="true">₹</span>
+          <input
+            type="number"
+            id="tip-custom-input"
+            class="tip-custom-input"
+            min="0"
+            max="500"
+            step="1"
+            placeholder="Enter tip amount"
+            aria-label="Custom tip amount in rupees"
+          />
+          <button type="button" class="tip-custom-apply" id="tip-custom-apply">Apply</button>
+        </div>
+      </div>
+
+      <!-- Cancellation Policy Card -->
+      <div class="cart-card cart-policy" id="cart-policy" hidden>
+        <h3 class="cart-card__heading">Cancellation Policy</h3>
+        <p class="cart-policy__text">
+          Orders cannot be cancelled once preparation starts. Payment is not connected yet — this is a frontend-only demo preview.
+        </p>
+      </div>
+
+      <!-- SELECT DELIVERY ADDRESS VIEW (logged-in Step 2 inside the drawer) -->
+      <div class="address-view" id="address-view" hidden>
+        <button type="button" class="add-address-card" id="add-address-toggle-btn" aria-expanded="false">
+          <span class="add-address-card__plus" aria-hidden="true">+</span>
+          <span>Add a new address</span>
+        </button>
+
+        <!-- Inline Add / Edit Address Form -->
+        <form class="cart-card address-form" id="address-form" hidden novalidate>
+          <h3 class="cart-card__heading" id="address-form-title">New delivery address</h3>
+
+          <div class="address-label-pills" id="address-label-pills" role="group" aria-label="Address label">
+            <button type="button" class="addr-pill is-selected" data-addr-label="Home">Home</button>
+            <button type="button" class="addr-pill" data-addr-label="Hostel">Hostel</button>
+            <button type="button" class="addr-pill" data-addr-label="PG">PG</button>
+            <button type="button" class="addr-pill" data-addr-label="Other">Other</button>
+          </div>
+
+          <div class="order-field">
+            <label class="order-label" for="addr-name">Name</label>
+            <input class="order-input" id="addr-name" type="text" placeholder="Your full name" required />
+            <p class="order-error" id="addr-name-error" role="alert"></p>
+          </div>
+
+          <div class="order-field">
+            <label class="order-label" for="addr-phone">Phone</label>
+            <input class="order-input" id="addr-phone" type="tel" placeholder="10-digit mobile number" required />
+            <p class="order-error" id="addr-phone-error" role="alert"></p>
+          </div>
+
+          <div class="order-field">
+            <label class="order-label" for="addr-text">Complete Address</label>
+            <textarea class="order-input order-textarea" id="addr-text" rows="3" placeholder="Hostel name, room number, street or landmark" required></textarea>
+            <p class="order-error" id="addr-text-error" role="alert"></p>
+          </div>
+
+          <div class="address-form__actions">
+            <button type="button" class="order-btn order-btn--soft order-btn--sm" id="addr-cancel-btn">Cancel</button>
+            <button type="submit" class="order-btn order-btn--primary order-btn--sm">Save Address</button>
+          </div>
+        </form>
+
+        <div class="saved-addresses-wrap">
+          <p class="saved-addresses-label">Your saved address</p>
+          <p class="saved-addresses-empty" id="saved-addresses-empty">No saved addresses yet — add one above to continue.</p>
+          <div class="saved-addresses-list" id="saved-addresses-list"></div>
+        </div>
+      </div>
+
+      <div class="cart-empty" id="cart-empty">
+        <p class="cart-empty__title">Your cart is empty</p>
+        <p class="cart-empty__text">Add a homemade dish or customise a thali to get started.</p>
+      </div>
+
+      <!-- Guest Checkout Form (shown when guest picks "Continue as guest") -->
+      <form class="checkout-form" id="checkout-form" hidden novalidate>
+        <h3 class="checkout-form__title">Delivery Details</h3>
+
+        <div class="order-field">
+          <label class="order-label" for="checkout-name">Name</label>
+          <input class="order-input" id="checkout-name" name="name" type="text" placeholder="Your full name" required />
+          <p class="order-error" id="checkout-name-error" role="alert"></p>
+        </div>
+
+        <div class="order-field">
+          <label class="order-label" for="checkout-email">Email</label>
+          <input class="order-input" id="checkout-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          <p class="order-error" id="checkout-email-error" role="alert"></p>
+        </div>
+
+        <div class="order-field">
+          <label class="order-label" for="checkout-phone">Phone</label>
+          <input class="order-input" id="checkout-phone" name="phone" type="tel" placeholder="10-digit mobile number" required />
+          <p class="order-error" id="checkout-phone-error" role="alert"></p>
+        </div>
+
+        <div class="order-field">
+          <label class="order-label" for="checkout-address">Delivery Address</label>
+          <textarea class="order-input order-textarea" id="checkout-address" name="address" rows="3" placeholder="Hostel name, room number, or street address" required></textarea>
+          <p class="order-error" id="checkout-address-error" role="alert"></p>
+        </div>
+
+        <button type="submit" class="order-btn order-btn--primary order-btn--full">
+          Place Order
+        </button>
+
+        <p class="checkout-note">Payment is not connected yet.</p>
+      </form>
+
+      <!-- Order Confirmation -->
+      <div class="order-confirmation" id="order-confirmation" hidden role="status" aria-live="polite">
+        <div class="order-confirmation__icon" aria-hidden="true">
+          <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+        </div>
+        <h3 class="order-confirmation__title">Order Saved!</h3>
+        <p class="order-confirmation__text" id="order-confirmation-text"></p>
+        <p class="checkout-note">Payment is not connected yet.</p>
+      </div>
+    </div>
+
+    <div class="cart-drawer__footer cart-drawer__footer--bar" id="cart-footer">
+      <button type="button" class="cart-proceed-bar" id="checkout-toggle-btn">
+        <span class="cart-proceed-bar__total">
+          <strong id="cart-subtotal">₹0</strong>
+          <span class="cart-proceed-bar__label">TOTAL</span>
+        </span>
+        <span class="cart-proceed-bar__cta">
+          <span id="cart-proceed-text">Login to Proceed</span>
+          <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- =====================================================================
+       QUICK LOGIN MODAL (order.html only — opens when a guest clicks Login to Proceed)
+       ===================================================================== -->
+  <div class="quick-auth-backdrop" id="quick-auth-backdrop" hidden>
+    <div
+      class="quick-auth-modal"
+      id="quick-auth-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quick-auth-title"
+    >
+      <button type="button" class="quick-auth-back" id="quick-auth-close-btn" aria-label="Back to cart">
+        <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5" />
+          <path d="m12 19-7-7 7-7" />
+        </svg>
+      </button>
+
+      <div class="quick-auth-badge" aria-hidden="true">MM</div>
+
+      <h2 class="quick-auth-title" id="quick-auth-title">Home-cooked meals, made with love</h2>
+      <p class="quick-auth-subtitle">Log in or Sign up</p>
+
+      <form class="quick-auth-form" id="quick-auth-form" novalidate>
+        <div class="quick-auth-phone">
+          <span class="quick-auth-prefix" aria-hidden="true">+91</span>
+          <input
+            type="tel"
+            id="quick-auth-phone-input"
+            class="quick-auth-input"
+            inputmode="numeric"
+            autocomplete="tel-national"
+            maxlength="10"
+            placeholder="Enter mobile number"
+            aria-label="Enter 10-digit mobile number"
+            required
+          />
+        </div>
+        <p class="quick-auth-error" id="quick-auth-error" role="alert"></p>
+
+        <button type="submit" class="quick-auth-continue" id="quick-auth-submit" disabled>
+          Continue
+        </button>
+      </form>
+
+      <div class="quick-auth-alt">
+        <a href="login.html">Log in with Email / Google</a>
+        <span aria-hidden="true">·</span>
+        <button type="button" class="quick-auth-guest-btn" id="quick-auth-guest-btn">Continue as guest</button>
+      </div>
+
+      <p class="quick-auth-terms">
+        By continuing, you agree to our <a href="index.html#footer">Terms of service</a> &amp; <a href="index.html#footer">Privacy policy</a>.
+      </p>
+    </div>
+  </div>
+
+  <!-- Subtle Toast Feedback -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Data & Logic (plain JS, no frameworks) -->
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/data/dishes.js"></script>
+  <script src="assets/js/meal-filter.js"></script>
+  <script src="assets/data/images.js"></script>
+  <script src="assets/js/images.js"></script>
+  <script src="order.js"></script>
+</body>
+</html>
