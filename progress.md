@@ -71,6 +71,9 @@ Mom's Magic/
     ├── explore.html                     # Full menu explorer with category pills, sidebar filters, Chef's Picks strip, customiser, cart drawer
     ├── tiffin.html                      # "Today's Meal" daily tiffin builder (4 slot tabs, per-slot customisation, summary panel, My Tiffin Plan history)
     ├── policy.html                      # Delivery & Cancellation Policy page (Lucknow area, ₹30 / free ≥₹199, 10-min cancel, 9 PM IST tiffin cutoff)
+    ├── admin.html                       # Owner-only RLS-protected admin dashboard (orders, tiffin plans, dishes, daily menu publisher)
+    ├── admin.css                        # Admin dashboard styles (reuses style.css + order.css tokens)
+    ├── admin.js                         # Admin dashboard logic (checks public.is_admin() via Supabase RPC)
     ├── login.html                       # Email/password login + Google Sign-In page
     ├── signup.html                      # Account signup + Google Sign-In demo page
     ├── style.css                        # Global tokens, landing page, auth pages, shared profile dropdown, Contact/Reviews/Share modals
@@ -126,6 +129,7 @@ All routes are static `.html` files inside `landing-page/`:
 | `explore.html` | Sticky navbar, heading, horizontal category tabs, `Chef's Picks` strip (hidden when filtering/searching), left filter sidebar (collapsible on mobile: `Pure Veg`, `Non-Veg`, `Available now only`, `Budget`, multi-select `Meal Type`, `Sort`), 3-col/2-col/1-col dish grid, Thali Customiser modal, synced Cart drawer, Daily Tiffin CTA banner | Done (frontend demo; 37/37 dishes have local photos) |
 | `tiffin.html` | "Today's Meal" header + menu date, 4 checkbox slot tabs (`Breakfast`, `Brunch`, `Lunch`, `Dinner`), per-slot meal card with independent customisation (roti type/count, spice level, salad, achar, extras, reset), sticky desktop / bottom-sheet mobile summary panel (plan type, IST start date, Mon–Sun checkboxes, address, delivery slot, pause/skip date range with 9 PM IST cutoff, Cash on Delivery note, server-side submit with idempotency), `#my-plan` history with view, inline pause/skip & cancel | Done (Phase 6 wired to Supabase RPCs) |
 | `policy.html` | Delivery & Cancellation Policy page linked in every footer (Lucknow service area, `₹30` fee under `₹199` / free `>= ₹199`, tiffin delivery included, 10-min cancel window, 9:00 PM IST pause/skip cutoff, `"Final policy to be confirmed before launch."`) | Done (placeholder rules pending launch confirmation) |
+| `admin.html` | Owner-only admin dashboard (`is_admin()` RPC + Postgres RLS): Orders status/payment updates, Tiffin Plans status/pause/payment updates, Dishes CRUD + availability/featured toggles, Daily Tiffin Menu publisher (4 slots per IST date + copy latest menu) | Done (Phase 7 built; promote owner account to `role = 'admin'` in Supabase) |
 | `login.html` | Email/password login form, Google Sign-In button, link to Signup, shared landing footer | Done (frontend demo — no credential verification) |
 | `signup.html` | Full name, email, phone, password & confirm password signup form, Google Sign-In button, link to Login, shared landing footer | Done (frontend demo — no user creation/hashing) |
 
@@ -312,7 +316,8 @@ All data files explicitly carry placeholder comments:
 - [x] **Phase 6 (Daily Tiffin in Supabase):** Added `landing-page/assets/js/tiffin-api.js` and `supabase/migrations/005_tiffin_cutoff_guard.sql`; wired `tiffin.html`, `tiffin.css`, and `tiffin.js` to Supabase RPCs (`create_tiffin_subscription` with idempotency & India time `Asia/Kolkata`, `listMyTiffinPlans`, inline **Pause / Skip** via `request_tiffin_pause`, and **Cancel plan** via `cancel_tiffin_subscription`). Removed leftover demo wording in favor of Cash on Delivery. Verified live RPC validation (`empty_slots` / `past_date` / anon pause & cancel -> HTTP 400; anon `tiffin_subscriptions` SELECT -> HTTP 401) and desktop/`375px` mobile UI with 0 console errors.
 - [~] **Phase 6 live write test:** Authenticated plan creation, pause/skip, and cancel await running `004`/`005` in Supabase SQL Editor, publishing today's tiffin menu (`2026-12-28` or via Phase 7 `admin.html`), and testing with a logged-in customer account.
 - [ ] Phase 7: Build RLS-protected `admin.html`
-- [ ] Phase 7: Build RLS-protected `admin.html`
+- [x] **Phase 7 (Admin dashboard):** Added `landing-page/admin.html`, `admin.css`, and `admin.js`, and added `"admin.html"` to `ALLOWED_RETURN_PAGES` in `auth.js`. Enforces database-side `public.is_admin()` + Postgres RLS, uses zero non-empty `innerHTML` (`0/9`), manages Orders, Tiffin Plans, Dishes (add/edit/availability/featured/delete), and Daily Tiffin Menu publishing (IST date + copy latest). Verified live Supabase blocks anonymous `is_admin` (`false`) and `dishes`/`daily_tiffin_menus` INSERT + `orders` SELECT (`HTTP 401`), plus desktop & `375px` mobile gate UI (`login.html?next=admin.html`) with 0 console errors.
+- [~] **Phase 7 live admin test:** Promote owner account to `role = 'admin'` in Supabase SQL Editor, then sign in on `admin.html` to publish today's tiffin menu (`2026-12-28`) and verify live order/plan/dish updates.
 - [ ] Phase 8: End-to-end testing & two-customer RLS security audit
 - [ ] Phase 9: Deploy `landing-page/` as Render Static Site + configure live URLs, email sending, privacy/terms, and 404 page
 

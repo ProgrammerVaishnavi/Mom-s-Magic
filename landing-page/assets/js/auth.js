@@ -21,7 +21,8 @@
     "index.html",
     "order.html",
     "explore.html",
-    "tiffin.html"
+    "tiffin.html",
+    "admin.html"
   ]);
 
   let _supabaseClient = null;

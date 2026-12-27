@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin Dashboard — Mom's Magic</title>
+
+  <!-- Shared Fonts: Literata (editorial serif) & Plus Jakarta Sans (clean sans-serif) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="order.css" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body class="order-page admin-page">
+
+  <header class="order-header" id="top">
+    <nav class="order-nav" aria-label="Admin navigation">
+      <div class="order-container admin-header__inner">
+        <div class="admin-brand-group">
+          <a class="order-nav__brand" href="index.html">Mom's Magic</a>
+          <span class="admin-badge">Admin</span>
+        </div>
+        <div class="admin-header__right">
+          <ul class="admin-header__links">
+            <li><a class="order-nav__link" href="order.html">Store</a></li>
+            <li><a class="order-nav__link" href="explore.html">Explore</a></li>
+            <li><a class="order-nav__link" href="tiffin.html">Daily Tiffin</a></li>
+          </ul>
+          <div class="order-nav__actions">
+            <a class="order-btn order-btn--outline order-btn--sm" href="login.html?next=admin.html">Login</a>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main class="admin-main">
+    <div class="order-container">
+
+      <!-- Gate: Loading / Sign-in Required / Access Denied -->
+      <section class="admin-gate" id="admin-gate" aria-live="polite">
+        <span class="db-status-card__spinner" id="admin-gate-spinner" aria-hidden="true"></span>
+        <h1 class="admin-gate__title" id="admin-gate-title">Checking admin access...</h1>
+        <p class="admin-gate__text" id="admin-gate-text">Verifying your account role securely with Supabase.</p>
+        <div class="admin-gate__actions" id="admin-gate-actions" hidden></div>
+      </section>
+
+      <!-- Admin Workspace (shown ONLY after server-side is_admin() returns true) -->
+      <div id="admin-app" hidden>
+        <div class="admin-heading-row">
+          <div>
+            <h1 class="admin-heading__title">Kitchen Admin Panel</h1>
+            <p class="admin-heading__subtitle" id="admin-subtitle">Manage orders, Daily Tiffin plans, dishes, and today's menu.</p>
+          </div>
+          <button type="button" class="order-btn order-btn--outline order-btn--sm" id="admin-refresh-btn">Refresh Data</button>
+        </div>
+
+        <!-- Live DB Summary Strip -->
+        <section class="admin-stats" aria-label="Dashboard summary">
+          <article class="admin-stat-card">
+            <span class="admin-stat-card__label">Pending Orders</span>
+            <strong class="admin-stat-card__value" id="stat-pending-orders">0</strong>
+          </article>
+          <article class="admin-stat-card">
+            <span class="admin-stat-card__label">Open Tiffin Plans</span>
+            <strong class="admin-stat-card__value" id="stat-open-plans">0</strong>
+          </article>
+          <article class="admin-stat-card">
+            <span class="admin-stat-card__label">Dishes Available</span>
+            <strong class="admin-stat-card__value" id="stat-dishes">0 / 0</strong>
+          </article>
+          <article class="admin-stat-card">
+            <span class="admin-stat-card__label">Today's Tiffin Slots</span>
+            <strong class="admin-stat-card__value" id="stat-today-slots">0 / 4</strong>
+          </article>
+        </section>
+
+        <!-- Section Tabs -->
+        <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+          <button type="button" class="admin-tab is-active" data-tab="orders" role="tab" aria-selected="true">Orders</button>
+          <button type="button" class="admin-tab" data-tab="tiffin-plans" role="tab" aria-selected="false">Tiffin Plans</button>
+          <button type="button" class="admin-tab" data-tab="dishes" role="tab" aria-selected="false">Dishes</button>
+          <button type="button" class="admin-tab" data-tab="daily-menu" role="tab" aria-selected="false">Daily Tiffin Menu</button>
+        </div>
+
+        <!-- TAB 1: ORDERS -->
+        <section id="panel-orders" role="tabpanel">
+          <div class="admin-toolbar">
+            <div class="admin-toolbar__group" id="orders-filter-pills">
+              <button type="button" class="admin-filter-pill is-active" data-status="all">All</button>
+              <button type="button" class="admin-filter-pill" data-status="pending">Pending</button>
+              <button type="button" class="admin-filter-pill" data-status="confirmed">Confirmed</button>
+              <button type="button" class="admin-filter-pill" data-status="preparing">Preparing</button>
+              <button type="button" class="admin-filter-pill" data-status="out_for_delivery">Out for delivery</button>
+              <button type="button" class="admin-filter-pill" data-status="delivered">Delivered</button>
+              <button type="button" class="admin-filter-pill" data-status="cancelled">Cancelled</button>
+            </div>
+          </div>
+          <div class="admin-list" id="orders-list"></div>
+        </section>
+
+        <!-- TAB 2: TIFFIN PLANS -->
+        <section id="panel-tiffin-plans" role="tabpanel" hidden>
+          <div class="admin-toolbar">
+            <div class="admin-toolbar__group" id="plans-filter-pills">
+              <button type="button" class="admin-filter-pill is-active" data-status="all">All</button>
+              <button type="button" class="admin-filter-pill" data-status="pending">Pending</button>
+              <button type="button" class="admin-filter-pill" data-status="active">Active</button>
+              <button type="button" class="admin-filter-pill" data-status="paused">Paused</button>
+              <button type="button" class="admin-filter-pill" data-status="cancelled">Cancelled</button>
+              <button type="button" class="admin-filter-pill" data-status="completed">Completed</button>
+            </div>
+          </div>
+          <div class="admin-list" id="plans-list"></div>
+        </section>
+
+        <!-- TAB 3: DISHES -->
+        <section id="panel-dishes" role="tabpanel" hidden>
+          <div class="admin-toolbar">
+            <div class="admin-toolbar__group">
+              <input type="search" id="dishes-search" class="admin-input admin-search" placeholder="Search dishes by name or cuisine..." aria-label="Search dishes" />
+            </div>
+            <button type="button" class="order-btn order-btn--primary order-btn--sm" id="add-dish-btn">+ Add New Dish</button>
+          </div>
+          <div id="dish-editor-container" hidden></div>
+          <div class="admin-dishes-grid" id="dishes-list"></div>
+        </section>
+
+        <!-- TAB 4: DAILY TIFFIN MENU -->
+        <section id="panel-daily-menu" role="tabpanel" hidden>
+          <div class="admin-toolbar">
+            <div class="admin-toolbar__group">
+              <label class="admin-label" for="menu-date-input" style="margin:0;">Menu Date (IST)</label>
+              <input type="date" id="menu-date-input" class="admin-input" style="width:auto;" />
+              <button type="button" class="order-btn order-btn--outline order-btn--sm" id="load-menu-date-btn">Load Date</button>
+            </div>
+            <button type="button" class="order-btn order-btn--outline order-btn--sm" id="copy-prev-menu-btn">Copy Latest Menu to This Date</button>
+          </div>
+          <p class="admin-card__meta" id="daily-menu-hint" style="margin-bottom:1rem;"></p>
+          <div class="admin-slots-grid" id="daily-menu-slots"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="order-footer">
+    <div class="order-container order-footer__inner">
+      <a class="order-footer__brand" href="index.html">Mom's Magic</a>
+      <nav aria-label="Footer navigation">
+        <ul class="order-footer__links">
+          <li><a href="order.html">Store</a></li>
+          <li><a href="explore.html">Explore Menu</a></li>
+          <li><a href="tiffin.html">Daily Tiffin</a></li>
+          <li><a href="policy.html">Delivery &amp; Cancellation</a></li>
+        </ul>
+      </nav>
+      <p class="order-footer__attribution">Protected by Supabase Row Level Security.</p>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="assets/js/api-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/menu-api.js"></script>
+  <script src="assets/js/orders-api.js"></script>
+  <script src="assets/js/tiffin-api.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
