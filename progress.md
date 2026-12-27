@@ -1,6 +1,6 @@
 # Mom's Magic — Project Progress & Technical Handoff
 
-> Generated strictly from actual repository files on **2026-12-27**. No secrets, API keys, access keys, client IDs, or tokens are included here — only variable names and file locations.
+> Generated strictly from actual repository files and updated **2026-12-27** after **Phase 0**, **Phase 1 (non-destructive cleanup)**, and **Phase 2 (Supabase SQL migrations, RPCs, seed data, setup guide)**. No secrets, API keys, access keys, client IDs, or tokens are included here — only variable names and file locations.
 
 ---
 
@@ -21,6 +21,7 @@
 - **Language:** HTML5, CSS3, JavaScript (ES5/ES6+, browser globals & IIFEs)
 - **Styling:** Custom CSS with CSS custom properties (`style.css`, `order.css`, `explore.css`, `tiffin.css`)
 - **Fonts (CDN):** Google Fonts — `Literata` (serif headings) and `Plus Jakarta Sans` (body/UI sans)
+- **Git repository:** Initialized on branch `main` (root commit `8d91dac`) with `.gitignore` excluding `client_secret_*.json`, `.env*`, and `*.zip`.
 - **Package manager:** Not found (no `package.json`, `package-lock.json`, `yarn.lock`, or `pnpm-lock.yaml`)
 - **Build tool:** Not found (no Vite, Webpack, Parcel, or bundler config)
 - **Third-party client scripts / APIs:**
@@ -37,8 +38,18 @@
 
 ```text
 Mom's Magic/
+├── .gitignore                           # Excludes client_secret_*.json, .env*, *.zip, OS/editor files, node_modules/
+├── .env.example                         # Environment variable name template (zero secrets)
+├── AGENTS.md                            # Project working & security rules (Supabase + Render Static Site)
+├── PROMPTS.md                           # 10-phase roadmap (Phase 0 through Phase 9)
 ├── progress.md                          # This handoff document
-├── client_secret_*.json                 # PRIVATE Google OAuth credential JSON (DO NOT deploy or commit!)
+├── supabase/                            # Phase 2 Supabase database layer (not yet applied to a live project)
+│   ├── README.md                        # Click-by-click guide to create Supabase project, run SQL, set admin & OAuth URLs
+│   ├── seed.sql                         # Idempotent sample seed data (37 dishes, 30 addons, 4 tiffin slots; is_sample_data = true)
+│   └── migrations/
+│       ├── 001_initial_schema.sql       # 8 tables (profiles, addresses, dishes, addons, daily_tiffin_menus, orders, order_items, tiffin_subscriptions) + RLS + triggers
+│       └── 002_rpc_functions.sql        # Server-side RPCs: place_order, create_tiffin_subscription, request_tiffin_pause, cancel_tiffin_subscription (Asia/Kolkata time, idempotency, server pricing)
+├── client_secret_*.json                 # PRIVATE Google OAuth credential JSON (DO NOT deploy or commit; ignored by .gitignore)
 ├── daily_tiffin.png                     # Design reference screenshot (unused by app)
 ├── explor.png                           # Design reference screenshot (unused by app)
 ├── oder_now.png                         # Design reference screenshot (unused by app)
@@ -137,8 +148,8 @@ All routes are static `.html` files inside `landing-page/`:
 
 ## Existing API calls, backend code, database, authentication and third-party services
 
-- **Backend code:** Not found (no server directory, Node/Express/Python/PHP/Supabase/Firebase code).
-- **Database:** Not found (all persistence is browser `localStorage`).
+- **Backend code / SQL:** Phase 2 SQL schema, RLS policies, and server-side RPCs now exist in `supabase/` (`001_initial_schema.sql`, `002_rpc_functions.sql`, `seed.sql`), **not yet connected** to a live Supabase project or wired into the frontend.
+- **Database:** Schema ready for **Supabase (PostgreSQL)** with RLS enabled on all 8 tables (`profiles`, `addresses`, `dishes`, `addons`, `daily_tiffin_menus`, `orders`, `order_items`, `tiffin_subscriptions`). Not yet deployed.
 - **Booking calendar:** Not found.
 - **Existing API calls:**
   1. `POST https://api.web3forms.com/submit` — called from `landing-page/index.html` (`#site-contact-form`) using hardcoded `WEB3FORMS_ACCESS_KEY` (value hidden).
@@ -182,8 +193,8 @@ All data files explicitly carry placeholder comments:
 
 ## Environment variable names and configuration files
 
-- **`.env` / `.env.example`:** Not found
-- **Config files (`package.json`, `vercel.json`, `netlify.toml`, `Dockerfile`, `.gitignore`, etc.):** Not found
+- **`.env`:** Not found (**`.env.example`** added at project root with variable names only — zero secrets)
+- **Config files (`package.json`, `vercel.json`, `netlify.toml`, `Dockerfile`):** Not found (`.gitignore` exists at root)
 - **Existing credential file in project root:** `client_secret_*.json` (contains private Google OAuth credentials — **contents not reproduced here**; must NOT be deployed or committed to Git)
 - **Hardcoded config constants currently in frontend JS (variable names only):**
   - `WEB3FORMS_ACCESS_KEY` (`landing-page/index.html`) — hardcoded value redacted here
@@ -236,11 +247,10 @@ All data files explicitly carry placeholder comments:
   - `PEXELS_API_KEY` would be exposed client-side if pasted directly into `assets/js/images.js` — proxy through a backend in production.
 - **Incomplete / minor issues:**
   - No live Pexels key configured (`PEXELS_API_KEY` is placeholder); 8 newer dishes (`sattu-paratha`, `thepla`, `dhokla`, `misal-pav`, `chole-bhature`, `aloo-posto-rice`, `ker-sangri`, `mishti-doi`) have no local `.jpg` files and show warm beige first-letter fallbacks.
-  - `fish-curry-rice.jpg` and `chicken-momos.jpg` are unoptimized Wikimedia Commons fallback images (`chicken-momos.jpg` is ~4.6 MB).
-  - `landing-page/cover_video.mp4` duplicates `landing-page/assets/cover_video.mp4`, and legacy files (`landingpage.zip`, `assets/data/fallbacks.js`, `assets/*.jpg`, `assets/placeholder-*.svg`) remain on disk unused.
+  - `chicken-momos.jpg` and 34 other large category/dish JPGs were compressed in Phase 1 (`30.03 MB -> 5.54 MB`, saving `24.50 MB`). `fish-curry-rice.jpg` and `chicken-momos.jpg` are still Wikimedia Commons photos visually distinct from the warm editorial set.
+  - `landing-page/cover_video.mp4` duplicates `landing-page/assets/cover_video.mp4`, and legacy files (`landingpage.zip`, `assets/data/fallbacks.js`, `assets/*.jpg`, `assets/placeholder-*.svg`, plus root screenshots `daily_tiffin.png`, `explor.png`, `oder_now.png`) remain on disk awaiting user deletion approval.
   - Google Sign-In logs `[GSI_LOGGER]: The given origin is not allowed` on `localhost` ports until Authorized JavaScript origins are added in Google Cloud Console.
-  - On `order.html` at `375px` mobile width, horizontal wheel scrolling slightly shifts the page (~58px); `overflow-x: hidden` is currently set on `body` instead of `html`.
-  - Footer copyright year differs (`© 2026` on `index.html`, `login.html`, `signup.html` vs. `© 2025` on `tiffin.html`).
+  - On `order.html` at `375px` mobile width, closed `.cart-drawer` now hides cleanly with `visibility: hidden; pointer-events: none;` (verified open/close works with 0 errors), and `overflow-x: clip;` is set on `html`, `body`, and `.order-page`. **Remaining minor note:** horizontal wheel `mouse.wheel(400, 0)` on `h1` still shifts `order.html` by `58.4px` in the headless browser (whereas `tiffin.html` stays locked at `0px`). Bounding-box scan confirmed 0 static elements outside `#categories-row`, `.filters-bar`, and `.cart-drawer` exceed `360px`; likely a headless/scroll-container quirk to double-check on a real mobile device.
   - Instagram link points to generic `https://www.instagram.com/`.
   - `order.html` and `explore.html` `Home` nav links point to `order.html`, while the brand logo points to `index.html`.
   - No payment integration, real order dispatch, review storage, or admin UI exists yet.
@@ -251,6 +261,9 @@ All data files explicitly carry placeholder comments:
 ## Progress checklist
 
 ### Done
+- [x] **Phase 0:** Created `.gitignore` (excludes `client_secret_*.json`, `.env*`, `*.zip`), copied `AGENTS.md` and `PROMPTS.md` to root, initialized Git (`main`), confirmed zero secrets/zips tracked, created initial commit (`8d91dac`)
+- [x] **Phase 1 (non-destructive):** Unified copyright year to `© 2026` on `tiffin.html`; compressed 35 oversized dish/category JPGs (`30.03 MB -> 5.54 MB`, saving `24.50 MB`); added `overflow-x: clip` (`style.css`/`order.css`), `min-width: 0` (`.order-page main`), and `visibility: hidden; pointer-events: none;` on closed `.cart-drawer` (open/close verified)
+- [x] **Phase 2 (SQL files ready):** Created `.env.example`, `supabase/migrations/001_initial_schema.sql` (8 tables + RLS + triggers + `is_admin()`), `supabase/migrations/002_rpc_functions.sql` (server-side pricing, `Asia/Kolkata` date validation, idempotency, pause/cancel RPCs), `supabase/seed.sql` (37 dishes, 30 addons, 4 tiffin slots marked `is_sample_data = true`), and click-by-click `supabase/README.md` (audited: 8/8 RLS, balanced `$$`, all addon IDs matched, 0 secret leaks)
 - [x] Landing page (`index.html`) with hero video, real offering/tiffin claims, Share modal, Info/Privacy/Terms/Help modals
 - [x] Contact & Reviews modal (`#site-contact-form`) wired to Web3Forms with required Name/Email/Message, validation, honeypot, disabled `"Sending..."` state, and inline status
 - [x] Ordering page (`order.html`) with 7 categories, `Pure Veg` / `Non-Veg` toggles, `Available now only`, `Budget`, multi-select `Meal Type` (cuisine + meal style with URL sync), 37 dishes, Thali customiser, cart drawer with tip & saved addresses, guest checkout, quick-login modal, `#my-orders` history
@@ -261,17 +274,22 @@ All data files explicitly carry placeholder comments:
 - [x] 0 broken internal links verified across all 6 HTML pages
 
 ### Partly done
-- [~] Dish photography: 29/37 dishes have local `.jpg` files; 8 newer dishes use beige first-letter fallbacks; Pexels key not yet added; 2 non-veg images are Wikimedia fallbacks
+- [~] **Phase 1 cleanup:** Unused/duplicate files listed for user approval (not deleted yet); Instagram URL & support email confirmation pending; minor `order.html` `58.4px` horizontal wheel shift in headless browser noted for real-device check
+- [~] **Phase 2 database:** SQL migrations, RPCs, seed data, and setup guide are written and audited locally — user needs to create the free Supabase project and run the 3 SQL files in SQL Editor
+- [~] Dish photography: 29/37 dishes have compressed local `.jpg` files; 8 newer dishes use beige first-letter fallbacks; Pexels key not yet added; 2 non-veg images are Wikimedia fallbacks
 - [~] Authentication: UI and Google Sign-In script wired, but demo-only (client-side JWT decode, no backend verification or password check)
 - [~] Web3Forms contact form: client code & validation verified; live email delivery awaits user end-to-end test
 
 ### Pending
-- [ ] Backend API & database (users, dishes, daily menus, orders, tiffin plans, addresses, reviews, chef applications)
-- [ ] Real authentication (hashed passwords, Google ID token verification, SMS OTP, password reset, secure sessions)
-- [ ] Payment gateway integration (Razorpay / Stripe / UPI)
-- [ ] Admin & Home Chef dashboard for publishing daily menus, toggling dish availability, and managing orders/pauses
-- [ ] Deployment setup, `.gitignore`, moving `client_secret_*.json` safely out of deployable repo, custom domain, and HTTPS origin whitelisting
-- [ ] Minor cleanup: remove unused duplicate files (`cover_video.mp4` duplicate, `landingpage.zip`, `fallbacks.js`, unused root images), unify copyright year (`2026`), fix `375px` mobile horizontal scroll on `order.html`, add photos for the 8 newer dishes, replace generic Instagram URL
+- [ ] Phase 1 wrap-up: delete approved unused/duplicate files, replace generic Instagram URL / confirm support email
+- [ ] Phase 2 live setup: create free Supabase project and run `001_initial_schema.sql`, `002_rpc_functions.sql`, and `seed.sql`
+- [ ] Phase 3: Real authentication (Supabase Auth: email/password, verification, reset, Google sign-in; remove fake `+91` quick login)
+- [ ] Phase 4: Load dishes, add-ons, and daily tiffin menu from Supabase
+- [ ] Phase 5: Save addresses & COD orders via server-side function (validate items/totals, prevent duplicates)
+- [ ] Phase 6: Save tiffin plans in Supabase with India time, pause/skip & cancel
+- [ ] Phase 7: Build RLS-protected `admin.html`
+- [ ] Phase 8: End-to-end testing & two-customer RLS security audit
+- [ ] Phase 9: Deploy `landing-page/` as Render Static Site + configure live URLs, email sending, privacy/terms, and 404 page
 
 ---
 
