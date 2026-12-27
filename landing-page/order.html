@@ -748,67 +748,12 @@
     </div>
   </aside>
 
-  <!-- =====================================================================
-       QUICK LOGIN MODAL (order.html only — opens when a guest clicks Login to Proceed)
-       ===================================================================== -->
-  <div class="quick-auth-backdrop" id="quick-auth-backdrop" hidden>
-    <div
-      class="quick-auth-modal"
-      id="quick-auth-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="quick-auth-title"
-    >
-      <button type="button" class="quick-auth-back" id="quick-auth-close-btn" aria-label="Back to cart">
-        <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M19 12H5" />
-          <path d="m12 19-7-7 7-7" />
-        </svg>
-      </button>
-
-      <div class="quick-auth-badge" aria-hidden="true">MM</div>
-
-      <h2 class="quick-auth-title" id="quick-auth-title">Home-cooked meals, made with love</h2>
-      <p class="quick-auth-subtitle">Log in or Sign up</p>
-
-      <form class="quick-auth-form" id="quick-auth-form" novalidate>
-        <div class="quick-auth-phone">
-          <span class="quick-auth-prefix" aria-hidden="true">+91</span>
-          <input
-            type="tel"
-            id="quick-auth-phone-input"
-            class="quick-auth-input"
-            inputmode="numeric"
-            autocomplete="tel-national"
-            maxlength="10"
-            placeholder="Enter mobile number"
-            aria-label="Enter 10-digit mobile number"
-            required
-          />
-        </div>
-        <p class="quick-auth-error" id="quick-auth-error" role="alert"></p>
-
-        <button type="submit" class="quick-auth-continue" id="quick-auth-submit" disabled>
-          Continue
-        </button>
-      </form>
-
-      <div class="quick-auth-alt">
-        <a href="login.html">Log in with Email / Google</a>
-        <span aria-hidden="true">·</span>
-        <button type="button" class="quick-auth-guest-btn" id="quick-auth-guest-btn">Continue as guest</button>
-      </div>
-
-      <p class="quick-auth-terms">
-        By continuing, you agree to our <a href="index.html#footer">Terms of service</a> &amp; <a href="index.html#footer">Privacy policy</a>.
-      </p>
-    </div>
-  </div>
-
   <!-- Subtle Toast Feedback -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <!-- Data & Logic (plain JS, no frameworks) -->
+  <script src="assets/js/api-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/auth.js"></script>
   <script src="assets/data/dishes.js"></script>
   <script src="assets/js/meal-filter.js"></script>

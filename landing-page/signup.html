@@ -13,9 +13,6 @@
 
   <!-- Shared Stylesheet -->
   <link rel="stylesheet" href="style.css" />
-
-  <!-- Google Identity Services -->
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="auth-page">
 
@@ -81,31 +78,25 @@
           Order fresh daily tiffins and homestyle favourites from trusted neighborhood kitchens.
         </p>
 
-        <!-- Google Sign-In -->
+        <!-- Google Sign-In via Supabase Auth -->
         <div class="google-auth">
-          <div
-            id="g_id_onload"
-            data-client_id="5009906061-12q3vpok9oksn10ua2h08967qhrb9i4d.apps.googleusercontent.com"
-            data-callback="handleGoogleCredential"
-            data-auto_prompt="false"
-          ></div>
-          <div
-            class="g_id_signin"
-            data-type="standard"
-            data-shape="rectangular"
-            data-theme="outline"
-            data-text="signup_with"
-            data-size="large"
-            data-width="100%"
-          ></div>
+          <button type="button" class="google-oauth-btn" id="google-signup-btn">
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+              <path fill="#FBBC05" d="M10.53 28.59a14.5 14.5 0 0 1 0-9.18l-7.98-6.19a24.0 24.0 0 0 0 0 21.56l7.98-6.19z"/>
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+            </svg>
+            <span>Sign up with Google</span>
+          </button>
         </div>
 
         <div class="auth-divider" aria-hidden="true">
           <span>or</span>
         </div>
 
-        <!-- Placeholder action — replace "#" with your backend signup endpoint when ready -->
-        <form class="auth-form" id="signup-form" action="#" method="post" novalidate>
+        <!-- Email / Password Signup (Supabase Auth) -->
+        <form class="auth-form" id="signup-form" novalidate>
           <div class="form-field">
             <label class="form-label" for="signup-name">Full Name</label>
             <input
@@ -181,7 +172,7 @@
             <p class="form-error" id="signup-confirm-error" role="alert"></p>
           </div>
 
-          <button class="btn btn--primary auth-submit" type="submit">
+          <button class="btn btn--primary auth-submit" id="signup-submit-btn" type="submit">
             Create Account
           </button>
 
@@ -189,7 +180,7 @@
         </form>
 
         <p class="auth-card__footer">
-          Already have an account? <a href="login.html">Login</a>
+          Already have an account? <a href="login.html" id="login-link">Login</a>
         </p>
       </section>
     </div>
@@ -265,52 +256,12 @@
   </footer>
 
   <!-- Shared Auth Helper -->
+  <script src="assets/js/api-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/auth.js"></script>
 
-  <!-- Mobile menu toggle + Google Sign-In + client-side signup validation -->
+  <!-- Mobile menu toggle + Supabase Auth signup & Google Sign-In -->
   <script>
-    // Replace with your Google OAuth Client ID.
-    // Note: Only the public Client ID is placed here — never load client_secret_*.json in frontend code.
-    const GOOGLE_CLIENT_ID = "5009906061-12q3vpok9oksn10ua2h08967qhrb9i4d.apps.googleusercontent.com";
-
-    // Sync g_id_onload with the constant above
-    (function () {
-      const gsiOnload = document.getElementById("g_id_onload");
-      if (gsiOnload && GOOGLE_CLIENT_ID) {
-        gsiOnload.setAttribute("data-client_id", GOOGLE_CLIENT_ID);
-      }
-    })();
-
-    // Google Sign-In callback (frontend-only demo; verify the credential on a backend before production)
-    function handleGoogleCredential(response) {
-      if (!response || !response.credential) return;
-
-      try {
-        const parts = response.credential.split(".");
-        if (parts.length !== 3) return;
-
-        // Base64url-decode the JWT payload (middle segment)
-        const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-        const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
-        const binary = atob(padded);
-        const bytes = Uint8Array.from(binary, function (char) {
-          return char.charCodeAt(0);
-        });
-        const payload = JSON.parse(new TextDecoder().decode(bytes));
-
-        saveUser({
-          name: payload.name || "",
-          email: payload.email || "",
-          picture: payload.picture || null,
-          provider: "google",
-          loggedInAt: new Date().toISOString()
-        });
-        window.location.href = "index.html";
-      } catch (err) {
-        console.error("Failed to decode Google credential:", err);
-      }
-    }
-
     (function () {
       const toggle = document.querySelector(".site-nav__toggle");
       const menu = document.querySelector(".site-nav__links");
@@ -326,9 +277,7 @@
         });
 
         menu.querySelectorAll("a").forEach(function (link) {
-          link.addEventListener("click", function () {
-            setMenuOpen(false);
-          });
+          link.addEventListener("click", function () { setMenuOpen(false); });
         });
 
         document.addEventListener("keydown", function (event) {
@@ -336,22 +285,27 @@
         });
 
         document.addEventListener("click", function (event) {
-          if (
-            menu.classList.contains("is-open") &&
-            !menu.contains(event.target) &&
-            !toggle.contains(event.target)
-          ) {
+          if (menu.classList.contains("is-open") && !menu.contains(event.target) && !toggle.contains(event.target)) {
             setMenuOpen(false);
           }
         });
       }
 
+      const params = new URLSearchParams(window.location.search);
+      const nextUrl = getSafeReturnUrl(params.get("next"), "index.html");
+      const loginLink = document.getElementById("login-link");
+      if (loginLink && params.get("next")) {
+        loginLink.href = "login.html?next=" + encodeURIComponent(nextUrl);
+      }
+
+      const googleBtn = document.getElementById("google-signup-btn");
       const form = document.getElementById("signup-form");
       const nameInput = document.getElementById("signup-name");
       const emailInput = document.getElementById("signup-email");
       const phoneInput = document.getElementById("signup-phone");
       const passwordInput = document.getElementById("signup-password");
       const confirmInput = document.getElementById("signup-confirm");
+      const submitBtn = document.getElementById("signup-submit-btn");
 
       const nameError = document.getElementById("signup-name-error");
       const emailError = document.getElementById("signup-email-error");
@@ -374,6 +328,29 @@
         errorEl.classList.remove("is-visible");
       }
 
+      function showStatus(msg, isError) {
+        statusMsg.textContent = msg;
+        statusMsg.classList.toggle("is-error", Boolean(isError));
+        statusMsg.classList.add("is-visible");
+      }
+
+      if (googleBtn) {
+        googleBtn.addEventListener("click", async function () {
+          statusMsg.classList.remove("is-visible", "is-error");
+          googleBtn.disabled = true;
+          const labelEl = googleBtn.querySelector("span");
+          const original = labelEl.textContent;
+          labelEl.textContent = "Redirecting to Google...";
+
+          const res = await signInWithGoogle(nextUrl);
+          if (res.error) {
+            showStatus(res.error.message || "Could not start Google sign-up.", true);
+            googleBtn.disabled = false;
+            labelEl.textContent = original;
+          }
+        });
+      }
+
       [
         [nameInput, nameError],
         [emailInput, emailError],
@@ -386,15 +363,16 @@
         });
       });
 
-      form.addEventListener("submit", function (event) {
+      form.addEventListener("submit", async function (event) {
         event.preventDefault();
-        statusMsg.classList.remove("is-visible");
+        statusMsg.classList.remove("is-visible", "is-error");
         statusMsg.textContent = "";
 
         let isValid = true;
         const nameValue = nameInput.value.trim();
         const emailValue = emailInput.value.trim();
-        const phoneDigits = phoneInput.value.replace(/\D/g, "");
+        const phoneRaw = phoneInput.value.trim();
+        const phoneDigits = phoneRaw.replace(/\D/g, "");
         const passwordValue = passwordInput.value;
         const confirmValue = confirmInput.value;
 
@@ -415,7 +393,7 @@
           clearError(emailInput, emailError);
         }
 
-        if (!phoneInput.value.trim()) {
+        if (!phoneRaw) {
           showError(phoneInput, phoneError, "Phone number is required.");
           isValid = false;
         } else if (phoneDigits.length < 7 || phoneDigits.length > 15) {
@@ -445,19 +423,36 @@
           clearError(confirmInput, confirmError);
         }
 
-        if (isValid) {
-          // Frontend-only demo: real accounts need a backend and secure sessions.
-          saveUser({
-            name: nameValue,
-            email: emailValue,
-            picture: null,
-            provider: "email",
-            loggedInAt: new Date().toISOString()
-          });
-          statusMsg.textContent = "Account created! Redirecting...";
-          statusMsg.classList.add("is-visible");
-          window.location.href = "index.html";
+        if (!isValid) return;
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Creating account...";
+
+        const res = await signUpWithEmail({
+          name: nameValue,
+          email: emailValue,
+          phone: phoneRaw,
+          password: passwordValue,
+          next: nextUrl
+        });
+
+        if (res.error) {
+          showStatus(res.error.message || "Could not create your account. Please try again.", true);
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Create Account";
+          return;
         }
+
+        if (res.needsEmailVerification) {
+          form.reset();
+          showStatus("Account created! Please check your email inbox and click the verification link before logging in.", false);
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Create Account";
+          return;
+        }
+
+        showStatus("Account created! Redirecting...", false);
+        window.location.href = nextUrl;
       });
     })();
   </script>

@@ -13,9 +13,6 @@
 
   <!-- Shared Stylesheet -->
   <link rel="stylesheet" href="style.css" />
-
-  <!-- Google Identity Services -->
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="auth-page">
 
@@ -81,31 +78,25 @@
           Sign in to manage your tiffin plans and enjoy comforting home-cooked meals.
         </p>
 
-        <!-- Google Sign-In -->
+        <!-- Google Sign-In via Supabase Auth -->
         <div class="google-auth">
-          <div
-            id="g_id_onload"
-            data-client_id="5009906061-12q3vpok9oksn10ua2h08967qhrb9i4d.apps.googleusercontent.com"
-            data-callback="handleGoogleCredential"
-            data-auto_prompt="false"
-          ></div>
-          <div
-            class="g_id_signin"
-            data-type="standard"
-            data-shape="rectangular"
-            data-theme="outline"
-            data-text="signin_with"
-            data-size="large"
-            data-width="100%"
-          ></div>
+          <button type="button" class="google-oauth-btn" id="google-signin-btn">
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+              <path fill="#FBBC05" d="M10.53 28.59a14.5 14.5 0 0 1 0-9.18l-7.98-6.19a24.0 24.0 0 0 0 0 21.56l7.98-6.19z"/>
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
         </div>
 
         <div class="auth-divider" aria-hidden="true">
           <span>or</span>
         </div>
 
-        <!-- Placeholder action — replace "#" with your backend login endpoint when ready -->
-        <form class="auth-form" id="login-form" action="#" method="post" novalidate>
+        <!-- Email / Password Login (Supabase Auth) -->
+        <form class="auth-form" id="login-form" novalidate>
           <div class="form-field">
             <label class="form-label" for="login-email">Email</label>
             <input
@@ -138,20 +129,75 @@
 
           <div class="form-row">
             <label class="form-checkbox" for="remember-me">
-              <input id="remember-me" name="remember" type="checkbox" />
-              <span>Remember me</span>
+              <input id="remember-me" name="remember" type="checkbox" checked />
+              <span>Keep me signed in</span>
             </label>
+            <button type="button" class="form-link-btn" id="forgot-password-toggle">Forgot password?</button>
           </div>
 
-          <button class="btn btn--primary auth-submit" type="submit">
+          <button class="btn btn--primary auth-submit" id="login-submit-btn" type="submit">
             Login
           </button>
 
           <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
+          <button type="button" class="form-link-btn" id="resend-verify-btn" hidden>Resend verification email</button>
+        </form>
+
+        <!-- Forgot Password Panel -->
+        <form class="auth-form auth-subpanel" id="reset-request-form" hidden novalidate>
+          <div class="form-field">
+            <label class="form-label" for="reset-email">Account Email</label>
+            <input
+              class="form-input"
+              id="reset-email"
+              type="email"
+              autocomplete="email"
+              placeholder="you@example.com"
+              required
+            />
+            <p class="form-error" id="reset-email-error" role="alert"></p>
+          </div>
+          <button class="btn btn--primary auth-submit" id="reset-request-btn" type="submit">
+            Send Reset Link
+          </button>
+          <button type="button" class="form-link-btn" id="back-to-login-btn">Back to Login</button>
+          <p class="form-status" id="reset-request-status" role="status" aria-live="polite"></p>
+        </form>
+
+        <!-- Set New Password Panel (shown after clicking email reset link) -->
+        <form class="auth-form auth-subpanel" id="new-password-form" hidden novalidate>
+          <div class="form-field">
+            <label class="form-label" for="new-password">New Password</label>
+            <input
+              class="form-input"
+              id="new-password"
+              type="password"
+              autocomplete="new-password"
+              placeholder="At least 8 characters"
+              required
+            />
+            <p class="form-error" id="new-password-error" role="alert"></p>
+          </div>
+          <div class="form-field">
+            <label class="form-label" for="new-password-confirm">Confirm New Password</label>
+            <input
+              class="form-input"
+              id="new-password-confirm"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Re-enter your new password"
+              required
+            />
+            <p class="form-error" id="new-password-confirm-error" role="alert"></p>
+          </div>
+          <button class="btn btn--primary auth-submit" id="new-password-btn" type="submit">
+            Update Password
+          </button>
+          <p class="form-status" id="new-password-status" role="status" aria-live="polite"></p>
         </form>
 
         <p class="auth-card__footer">
-          New here? <a href="signup.html">Sign up</a>
+          New here? <a href="signup.html" id="signup-link">Sign up</a>
         </p>
       </section>
     </div>
@@ -227,52 +273,12 @@
   </footer>
 
   <!-- Shared Auth Helper -->
+  <script src="assets/js/api-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/auth.js"></script>
 
-  <!-- Mobile menu toggle + Google Sign-In + client-side login validation -->
+  <!-- Mobile menu toggle + Supabase Auth login, password reset & Google Sign-In -->
   <script>
-    // Replace with your Google OAuth Client ID.
-    // Note: Only the public Client ID is placed here — never load client_secret_*.json in frontend code.
-    const GOOGLE_CLIENT_ID = "5009906061-12q3vpok9oksn10ua2h08967qhrb9i4d.apps.googleusercontent.com";
-
-    // Sync g_id_onload with the constant above
-    (function () {
-      const gsiOnload = document.getElementById("g_id_onload");
-      if (gsiOnload && GOOGLE_CLIENT_ID) {
-        gsiOnload.setAttribute("data-client_id", GOOGLE_CLIENT_ID);
-      }
-    })();
-
-    // Google Sign-In callback (frontend-only demo; verify the credential on a backend before production)
-    function handleGoogleCredential(response) {
-      if (!response || !response.credential) return;
-
-      try {
-        const parts = response.credential.split(".");
-        if (parts.length !== 3) return;
-
-        // Base64url-decode the JWT payload (middle segment)
-        const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-        const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
-        const binary = atob(padded);
-        const bytes = Uint8Array.from(binary, function (char) {
-          return char.charCodeAt(0);
-        });
-        const payload = JSON.parse(new TextDecoder().decode(bytes));
-
-        saveUser({
-          name: payload.name || "",
-          email: payload.email || "",
-          picture: payload.picture || null,
-          provider: "google",
-          loggedInAt: new Date().toISOString()
-        });
-        window.location.href = "index.html";
-      } catch (err) {
-        console.error("Failed to decode Google credential:", err);
-      }
-    }
-
     (function () {
       const toggle = document.querySelector(".site-nav__toggle");
       const menu = document.querySelector(".site-nav__links");
@@ -288,9 +294,7 @@
         });
 
         menu.querySelectorAll("a").forEach(function (link) {
-          link.addEventListener("click", function () {
-            setMenuOpen(false);
-          });
+          link.addEventListener("click", function () { setMenuOpen(false); });
         });
 
         document.addEventListener("keydown", function (event) {
@@ -298,22 +302,47 @@
         });
 
         document.addEventListener("click", function (event) {
-          if (
-            menu.classList.contains("is-open") &&
-            !menu.contains(event.target) &&
-            !toggle.contains(event.target)
-          ) {
+          if (menu.classList.contains("is-open") && !menu.contains(event.target) && !toggle.contains(event.target)) {
             setMenuOpen(false);
           }
         });
       }
 
-      const form = document.getElementById("login-form");
+      const params = new URLSearchParams(window.location.search);
+      const nextUrl = getSafeReturnUrl(params.get("next"), "index.html");
+      const isResetMode = params.get("reset") === "1";
+
+      const signupLink = document.getElementById("signup-link");
+      if (signupLink && params.get("next")) {
+        signupLink.href = "signup.html?next=" + encodeURIComponent(nextUrl);
+      }
+
+      const googleBtn = document.getElementById("google-signin-btn");
+      const loginForm = document.getElementById("login-form");
+      const resetRequestForm = document.getElementById("reset-request-form");
+      const newPasswordForm = document.getElementById("new-password-form");
+      const forgotToggle = document.getElementById("forgot-password-toggle");
+      const backToLoginBtn = document.getElementById("back-to-login-btn");
+      const resendVerifyBtn = document.getElementById("resend-verify-btn");
+
       const emailInput = document.getElementById("login-email");
       const passwordInput = document.getElementById("login-password");
       const emailError = document.getElementById("login-email-error");
       const passwordError = document.getElementById("login-password-error");
+      const loginSubmitBtn = document.getElementById("login-submit-btn");
       const statusMsg = document.getElementById("login-status");
+
+      const resetEmailInput = document.getElementById("reset-email");
+      const resetEmailError = document.getElementById("reset-email-error");
+      const resetRequestBtn = document.getElementById("reset-request-btn");
+      const resetRequestStatus = document.getElementById("reset-request-status");
+
+      const newPasswordInput = document.getElementById("new-password");
+      const newPasswordConfirm = document.getElementById("new-password-confirm");
+      const newPasswordError = document.getElementById("new-password-error");
+      const newPasswordConfirmError = document.getElementById("new-password-confirm-error");
+      const newPasswordBtn = document.getElementById("new-password-btn");
+      const newPasswordStatus = document.getElementById("new-password-status");
 
       const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -329,18 +358,74 @@
         errorEl.classList.remove("is-visible");
       }
 
-      emailInput.addEventListener("input", function () {
-        clearError(emailInput, emailError);
+      function showStatus(el, msg, isError) {
+        el.textContent = msg;
+        el.classList.toggle("is-error", Boolean(isError));
+        el.classList.add("is-visible");
+      }
+
+      function clearStatus(el) {
+        el.textContent = "";
+        el.classList.remove("is-visible", "is-error");
+      }
+
+      function showPanel(mode) {
+        loginForm.hidden = mode !== "login";
+        resetRequestForm.hidden = mode !== "reset-request";
+        newPasswordForm.hidden = mode !== "new-password";
+      }
+
+      if (isResetMode) {
+        showPanel("new-password");
+      }
+
+      window.addEventListener("momsMagicPasswordRecovery", function () {
+        showPanel("new-password");
       });
 
-      passwordInput.addEventListener("input", function () {
-        clearError(passwordInput, passwordError);
+      if (googleBtn) {
+        googleBtn.addEventListener("click", async function () {
+          clearStatus(statusMsg);
+          googleBtn.disabled = true;
+          const labelEl = googleBtn.querySelector("span");
+          const original = labelEl.textContent;
+          labelEl.textContent = "Redirecting to Google...";
+
+          const res = await signInWithGoogle(nextUrl);
+          if (res.error) {
+            showStatus(statusMsg, res.error.message || "Could not start Google sign-in.", true);
+            googleBtn.disabled = false;
+            labelEl.textContent = original;
+          }
+        });
+      }
+
+      forgotToggle.addEventListener("click", function () {
+        clearStatus(statusMsg);
+        clearStatus(resetRequestStatus);
+        if (emailInput.value.trim()) {
+          resetEmailInput.value = emailInput.value.trim();
+        }
+        showPanel("reset-request");
+        resetEmailInput.focus();
       });
 
-      form.addEventListener("submit", function (event) {
+      backToLoginBtn.addEventListener("click", function () {
+        clearStatus(resetRequestStatus);
+        showPanel("login");
+        emailInput.focus();
+      });
+
+      emailInput.addEventListener("input", function () { clearError(emailInput, emailError); });
+      passwordInput.addEventListener("input", function () { clearError(passwordInput, passwordError); });
+      resetEmailInput.addEventListener("input", function () { clearError(resetEmailInput, resetEmailError); });
+      newPasswordInput.addEventListener("input", function () { clearError(newPasswordInput, newPasswordError); });
+      newPasswordConfirm.addEventListener("input", function () { clearError(newPasswordConfirm, newPasswordConfirmError); });
+
+      loginForm.addEventListener("submit", async function (event) {
         event.preventDefault();
-        statusMsg.classList.remove("is-visible");
-        statusMsg.textContent = "";
+        clearStatus(statusMsg);
+        resendVerifyBtn.hidden = true;
 
         let isValid = true;
         const emailValue = emailInput.value.trim();
@@ -366,19 +451,101 @@
           clearError(passwordInput, passwordError);
         }
 
-        if (isValid) {
-          // Frontend-only demo: real accounts need a backend and secure sessions.
-          saveUser({
-            name: deriveNameFromEmail(emailValue),
-            email: emailValue,
-            picture: null,
-            provider: "email",
-            loggedInAt: new Date().toISOString()
-          });
-          statusMsg.textContent = "Logged in! Redirecting...";
-          statusMsg.classList.add("is-visible");
-          window.location.href = "index.html";
+        if (!isValid) return;
+
+        loginSubmitBtn.disabled = true;
+        loginSubmitBtn.textContent = "Logging in...";
+
+        const res = await signInWithEmail(emailValue, passwordValue);
+        if (res.error) {
+          const msg = res.error.message || "Invalid email or password.";
+          showStatus(statusMsg, msg, true);
+          if (/confirm|verify/i.test(msg)) {
+            resendVerifyBtn.hidden = false;
+          }
+          loginSubmitBtn.disabled = false;
+          loginSubmitBtn.textContent = "Login";
+          return;
         }
+
+        showStatus(statusMsg, "Logged in! Redirecting...", false);
+        window.location.href = nextUrl;
+      });
+
+      resendVerifyBtn.addEventListener("click", async function () {
+        const emailValue = emailInput.value.trim();
+        if (!emailPattern.test(emailValue)) {
+          showError(emailInput, emailError, "Enter your email address first.");
+          return;
+        }
+        resendVerifyBtn.disabled = true;
+        const res = await resendVerificationEmail(emailValue, nextUrl);
+        if (res.error) {
+          showStatus(statusMsg, res.error.message || "Could not resend verification email.", true);
+        } else {
+          showStatus(statusMsg, "Verification email sent. Check your inbox.", false);
+          resendVerifyBtn.hidden = true;
+        }
+        resendVerifyBtn.disabled = false;
+      });
+
+      resetRequestForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        clearStatus(resetRequestStatus);
+        const emailValue = resetEmailInput.value.trim();
+        if (!emailValue || !emailPattern.test(emailValue)) {
+          showError(resetEmailInput, resetEmailError, "Please enter a valid email address.");
+          return;
+        }
+        clearError(resetEmailInput, resetEmailError);
+
+        resetRequestBtn.disabled = true;
+        resetRequestBtn.textContent = "Sending...";
+        const res = await sendPasswordReset(emailValue);
+        if (res.error) {
+          showStatus(resetRequestStatus, res.error.message || "Could not send reset email.", true);
+        } else {
+          showStatus(resetRequestStatus, "Password reset link sent! Check your email inbox.", false);
+        }
+        resetRequestBtn.disabled = false;
+        resetRequestBtn.textContent = "Send Reset Link";
+      });
+
+      newPasswordForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        clearStatus(newPasswordStatus);
+        const pw = newPasswordInput.value;
+        const confirmPw = newPasswordConfirm.value;
+        let isValid = true;
+
+        if (!pw || pw.length < 8) {
+          showError(newPasswordInput, newPasswordError, "Password must be at least 8 characters.");
+          isValid = false;
+        } else {
+          clearError(newPasswordInput, newPasswordError);
+        }
+        if (confirmPw !== pw) {
+          showError(newPasswordConfirm, newPasswordConfirmError, "Passwords do not match.");
+          isValid = false;
+        } else {
+          clearError(newPasswordConfirm, newPasswordConfirmError);
+        }
+        if (!isValid) return;
+
+        newPasswordBtn.disabled = true;
+        newPasswordBtn.textContent = "Updating...";
+        const res = await updatePassword(pw);
+        if (res.error) {
+          showStatus(newPasswordStatus, res.error.message || "Could not update password. Try opening the reset link again.", true);
+          newPasswordBtn.disabled = false;
+          newPasswordBtn.textContent = "Update Password";
+          return;
+        }
+
+        showStatus(newPasswordStatus, "Password updated! Redirecting...", false);
+        setTimeout(function () {
+          window.location.href = "index.html";
+        }, 900);
       });
     })();
   </script>

@@ -1,11 +1,13 @@
 /* ==========================================================================
-   Mom's Magic — Shared Account & Navbar Auth Helper (assets/js/auth.js)
-   Frontend-only demo: real accounts need a backend and secure sessions.
+   Mom's Magic — Shared Supabase Auth & Navbar Profile Helper (assets/js/auth.js)
+   Uses ONLY the public Supabase URL & publishable (anon) key from api-config.js.
+   NEVER put a service_role key or Google client secret in landing-page/.
 
    localStorage keys:
-     - "momsMagicUser"   -> { name, email, picture, provider, loggedInAt }
-     - "momsMagicOrders" -> { [email]: [order, ...] }
-     - "momsMagicTiffin" -> { [email]: [plan, ...] }
+     - "momsMagicUser"   -> cached profile view synced from Supabase session
+     - "momsMagicOrders" -> temporary demo history (moves to Supabase in Phase 5)
+     - "momsMagicTiffin" -> temporary demo history (moves to Supabase in Phase 6)
+     - "momsMagicCart"   -> shopping cart (preserved across login/logout)
    ========================================================================== */
 
 (function (global) {
@@ -15,8 +17,105 @@
   const ORDERS_KEY = "momsMagicOrders";
   const TIFFIN_KEY = "momsMagicTiffin";
 
+  const ALLOWED_RETURN_PAGES = new Set([
+    "index.html",
+    "order.html",
+    "explore.html",
+    "tiffin.html"
+  ]);
+
+  let _supabaseClient = null;
+  let _lastAuthNavOptions = null;
+  let _authListenerBound = false;
+
   /**
-   * Returns the saved user object from localStorage, or null if not logged in.
+   * Returns a safe same-origin relative page target (blocks open redirects).
+   */
+  function getSafeReturnUrl(rawNext, fallbackPage) {
+    const fallback = fallbackPage || "index.html";
+    if (!rawNext || typeof rawNext !== "string") return fallback;
+    const trimmed = rawNext.trim();
+    if (/^[a-z]+:/i.test(trimmed) || trimmed.startsWith("//")) return fallback;
+    const filePart = trimmed.split("?")[0].split("#")[0].replace(/^\/+/, "");
+    if (!ALLOWED_RETURN_PAGES.has(filePart)) return fallback;
+    return trimmed.replace(/^\/+/, "");
+  }
+
+  function getAbsoluteRedirectUrl(relativePage) {
+    const safePage = getSafeReturnUrl(relativePage, "index.html");
+    const base = global.location.href.replace(/[^/]*([?#].*)?$/, "");
+    return base + safePage;
+  }
+
+  /**
+   * Creates or returns the shared Supabase client using public config only.
+   */
+  function getSupabaseClient() {
+    if (_supabaseClient) return _supabaseClient;
+
+    const cfg = global.MOMS_MAGIC_CONFIG || {};
+    const url = (cfg.SUPABASE_URL || "").trim();
+    const anonKey = (cfg.SUPABASE_ANON_KEY || "").trim();
+
+    if (
+      !url ||
+      !anonKey ||
+      !global.supabase ||
+      typeof global.supabase.createClient !== "function"
+    ) {
+      return null;
+    }
+
+    _supabaseClient = global.supabase.createClient(url, anonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    });
+
+    return _supabaseClient;
+  }
+
+  /**
+   * Converts a Supabase Auth user object into the cached display profile.
+   */
+  function normalizeSupabaseUser(sbUser, profileRow) {
+    if (!sbUser || !sbUser.email) return null;
+    const meta = sbUser.user_metadata || {};
+    const appMeta = sbUser.app_metadata || {};
+    const provider =
+      appMeta.provider ||
+      (Array.isArray(appMeta.providers) && appMeta.providers[0]) ||
+      "email";
+
+    const name =
+      (profileRow && profileRow.name) ||
+      meta.name ||
+      meta.full_name ||
+      deriveNameFromEmail(sbUser.email) ||
+      "";
+
+    const phone =
+      (profileRow && profileRow.phone) ||
+      meta.phone ||
+      sbUser.phone ||
+      "";
+
+    return {
+      id: sbUser.id,
+      name: String(name).trim(),
+      email: String(sbUser.email).trim().toLowerCase(),
+      phone: String(phone).trim(),
+      picture: (profileRow && profileRow.avatar_url) || meta.avatar_url || meta.picture || null,
+      provider: provider,
+      role: (profileRow && profileRow.role) || "customer",
+      loggedInAt: sbUser.last_sign_in_at || new Date().toISOString()
+    };
+  }
+
+  /**
+   * Returns the cached authenticated user profile, or null if signed out.
    */
   function getCurrentUser() {
     try {
@@ -33,16 +132,18 @@
   }
 
   /**
-   * Saves the user object to localStorage under "momsMagicUser".
-   * Expected shape: { name, email, picture, provider, loggedInAt }.
+   * Caches the authenticated user profile locally for fast synchronous UI reads.
    */
   function saveUser(user) {
     if (!user || typeof user !== "object") return null;
     const normalized = {
+      id: user.id || null,
       name: (user.name || "").trim(),
       email: (user.email || "").trim().toLowerCase(),
+      phone: (user.phone || "").trim(),
       picture: user.picture || null,
       provider: user.provider || "email",
+      role: user.role || "customer",
       loggedInAt: user.loggedInAt || new Date().toISOString()
     };
     try {
@@ -53,22 +154,265 @@
     return normalized;
   }
 
-  /**
-   * Removes "momsMagicUser" and redirects to index.html.
-   */
-  function logout() {
+  function clearCachedUser() {
     try {
       global.localStorage.removeItem(USER_KEY);
     } catch {
       // Ignore storage errors
     }
-    global.location.href = "index.html";
   }
 
   /**
-   * Returns up to two uppercase initials from a name.
-   * Example: "Vaishnavi Gupta" -> "VG". Falls back to "M" if no name.
+   * Fetches the authenticated user's profile row from public.profiles (RLS-protected).
    */
+  async function fetchOwnProfile(client, userId) {
+    if (!client || !userId) return null;
+    try {
+      const { data, error } = await client
+        .from("profiles")
+        .select("name, phone, avatar_url, role")
+        .eq("id", userId)
+        .maybeSingle();
+      if (error) return null;
+      return data || null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Re-syncs the cached profile with Supabase Auth's real session.
+   * Clears stale local cache if no valid Supabase session exists.
+   */
+  async function syncAuthSession() {
+    const client = getSupabaseClient();
+    if (!client) return getCurrentUser();
+
+    try {
+      const { data, error } = await client.auth.getSession();
+      if (error) return null;
+      const session = data && data.session ? data.session : null;
+
+      if (!session || !session.user) {
+        if (getCurrentUser()) {
+          clearCachedUser();
+          if (_lastAuthNavOptions) renderAuthNavDOM(null, _lastAuthNavOptions);
+          dispatchAuthEvent(null);
+        }
+        return null;
+      }
+
+      const profileRow = await fetchOwnProfile(client, session.user.id);
+      const userObj = saveUser(normalizeSupabaseUser(session.user, profileRow));
+
+      if (_lastAuthNavOptions) {
+        renderAuthNavDOM(userObj, _lastAuthNavOptions);
+      }
+      dispatchAuthEvent(userObj);
+      return userObj;
+    } catch {
+      return null;
+    }
+  }
+
+  function dispatchAuthEvent(user) {
+    try {
+      global.dispatchEvent(
+        new CustomEvent("momsMagicAuthChanged", { detail: { user: user } })
+      );
+    } catch {
+      // Ignore CustomEvent issues in legacy browsers
+    }
+  }
+
+  function bindSupabaseAuthListener() {
+    if (_authListenerBound) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    _authListenerBound = true;
+
+    client.auth.onAuthStateChange(function (event, session) {
+      if (event === "PASSWORD_RECOVERY") {
+        try {
+          global.dispatchEvent(new CustomEvent("momsMagicPasswordRecovery"));
+        } catch {
+          // Ignore
+        }
+        return;
+      }
+
+      if (!session || !session.user) {
+        clearCachedUser();
+        if (_lastAuthNavOptions) renderAuthNavDOM(null, _lastAuthNavOptions);
+        dispatchAuthEvent(null);
+        return;
+      }
+
+      const quickUser = saveUser(normalizeSupabaseUser(session.user, null));
+      if (_lastAuthNavOptions) renderAuthNavDOM(quickUser, _lastAuthNavOptions);
+      dispatchAuthEvent(quickUser);
+
+      // Enrich asynchronously with DB profile row (name, phone, role)
+      fetchOwnProfile(client, session.user.id).then(function (profileRow) {
+        if (!profileRow) return;
+        const enriched = saveUser(normalizeSupabaseUser(session.user, profileRow));
+        if (_lastAuthNavOptions) renderAuthNavDOM(enriched, _lastAuthNavOptions);
+        dispatchAuthEvent(enriched);
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     SUPABASE AUTH ACTIONS
+     ------------------------------------------------------------------------ */
+
+  async function signUpWithEmail(details) {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error("Authentication service is not configured yet.") };
+    }
+
+    const name = (details.name || "").trim();
+    const email = (details.email || "").trim().toLowerCase();
+    const phone = (details.phone || "").trim();
+    const password = details.password || "";
+    const redirectTo = getAbsoluteRedirectUrl(details.next || "index.html");
+
+    const { data, error } = await client.auth.signUp({
+      email: email,
+      password: password,
+      options: {
+        emailRedirectTo: redirectTo,
+        data: {
+          name: name,
+          full_name: name,
+          phone: phone
+        }
+      }
+    });
+
+    if (error) {
+      return { error: error };
+    }
+
+    const hasSession = Boolean(data && data.session && data.session.user);
+    if (hasSession) {
+      const saved = saveUser(normalizeSupabaseUser(data.session.user, null));
+      return {
+        user: saved,
+        session: data.session,
+        needsEmailVerification: false,
+        error: null
+      };
+    }
+
+    return {
+      user: null,
+      session: null,
+      needsEmailVerification: true,
+      error: null
+    };
+  }
+
+  async function signInWithEmail(email, password) {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error("Authentication service is not configured yet.") };
+    }
+
+    const { data, error } = await client.auth.signInWithPassword({
+      email: (email || "").trim().toLowerCase(),
+      password: password || ""
+    });
+
+    if (error) {
+      return { error: error };
+    }
+
+    const profileRow = data && data.user ? await fetchOwnProfile(client, data.user.id) : null;
+    const saved = data && data.user ? saveUser(normalizeSupabaseUser(data.user, profileRow)) : null;
+
+    return { user: saved, session: data ? data.session : null, error: null };
+  }
+
+  async function resendVerificationEmail(email, nextPage) {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error("Authentication service is not configured yet.") };
+    }
+    const { error } = await client.auth.resend({
+      type: "signup",
+      email: (email || "").trim().toLowerCase(),
+      options: {
+        emailRedirectTo: getAbsoluteRedirectUrl(nextPage || "index.html")
+      }
+    });
+    return { error: error || null };
+  }
+
+  async function signInWithGoogle(nextPage) {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error("Authentication service is not configured yet.") };
+    }
+
+    const redirectTarget = getAbsoluteRedirectUrl(nextPage || "index.html");
+    const { error } = await client.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: redirectTarget
+      }
+    });
+    return { error: error || null };
+  }
+
+  async function sendPasswordReset(email) {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error("Authentication service is not configured yet.") };
+    }
+
+    const { error } = await client.auth.resetPasswordForEmail(
+      (email || "").trim().toLowerCase(),
+      {
+        redirectTo: getAbsoluteRedirectUrl("login.html?reset=1")
+      }
+    );
+    return { error: error || null };
+  }
+
+  async function updatePassword(newPassword) {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error("Authentication service is not configured yet.") };
+    }
+
+    const { data, error } = await client.auth.updateUser({
+      password: newPassword
+    });
+    return { data: data, error: error || null };
+  }
+
+  /**
+   * Signs out of Supabase Auth, clears cached user profile (keeps cart!), and redirects.
+   */
+  async function logout() {
+    const client = getSupabaseClient();
+    try {
+      if (client) {
+        await client.auth.signOut();
+      }
+    } catch {
+      // Clear local profile even if network signOut fails
+    }
+    clearCachedUser();
+    global.location.href = "index.html";
+  }
+
+  /* ------------------------------------------------------------------------
+     DISPLAY & HISTORY HELPERS
+     ------------------------------------------------------------------------ */
+
   function getInitials(name) {
     if (!name || typeof name !== "string") return "M";
     const parts = name
@@ -82,9 +426,6 @@
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
   }
 
-  /**
-   * Returns the user's first name (or a friendly fallback derived from email).
-   */
   function getFirstName(user) {
     if (!user) return "";
     const name = (user.name || "").trim();
@@ -99,9 +440,6 @@
     return "Friend";
   }
 
-  /**
-   * Derives a readable display name from an email address (used for demo email login).
-   */
   function deriveNameFromEmail(email) {
     if (!email || typeof email !== "string") return "";
     const localPart = email.split("@")[0] || "";
@@ -119,9 +457,6 @@
       .join(" ");
   }
 
-  /**
-   * Reads a per-email dictionary stored in localStorage.
-   */
   function readHistoryMap(storageKey) {
     try {
       const raw = global.localStorage.getItem(storageKey);
@@ -174,9 +509,10 @@
     appendHistoryForEmail(TIFFIN_KEY, email, plan);
   }
 
-  /**
-   * Builds the reusable profile button + dropdown DOM structure.
-   */
+  /* ------------------------------------------------------------------------
+     NAVBAR PROFILE WIDGET (escapes all user text via textContent)
+     ------------------------------------------------------------------------ */
+
   function createProfileWidget(user, options) {
     const opts = options || {};
     const displayName = (user.name || "").trim() || deriveNameFromEmail(user.email) || "Member";
@@ -288,14 +624,8 @@
       setOpen(!isOpen);
     });
 
-    ordersLink.addEventListener("click", function () {
-      setOpen(false);
-    });
-
-    tiffinLink.addEventListener("click", function () {
-      setOpen(false);
-    });
-
+    ordersLink.addEventListener("click", function () { setOpen(false); });
+    tiffinLink.addEventListener("click", function () { setOpen(false); });
     logoutBtn.addEventListener("click", function () {
       setOpen(false);
       logout();
@@ -339,23 +669,11 @@
     });
   }
 
-  /**
-   * Initializes navbar account state on order.html, tiffin.html, and index.html.
-   *
-   * Supported options:
-   * - authButtonsSelector: selector(s) for Login/Sign Up elements to hide when logged in
-   * - containerSelector: where to insert the profile widget when logged in
-   * - insertAsListItem: wrap in <li class="site-nav__auth-item site-nav__auth-item--first">
-   * - variant: "hero-nav" for dark overlay nav styling on index.html
-   */
-  function initAuthNav(options) {
-    const opts = options || {};
-    const user = getCurrentUser();
+  function renderAuthNavDOM(user, opts) {
     const authButtons = opts.authButtonsSelector
       ? document.querySelectorAll(opts.authButtonsSelector)
       : [];
 
-    // Remove any previously injected profile widget
     document.querySelectorAll("[data-auth-profile-host]").forEach(function (el) {
       el.remove();
     });
@@ -367,7 +685,6 @@
       return null;
     }
 
-    // Hide Login / Sign Up buttons
     authButtons.forEach(function (el) {
       el.hidden = true;
     });
@@ -404,7 +721,25 @@
     return user;
   }
 
-  // Export functions globally so all plain-script pages can share them
+  function initAuthNav(options) {
+    const opts = options || {};
+    _lastAuthNavOptions = opts;
+    const user = renderAuthNavDOM(getCurrentUser(), opts);
+    bindSupabaseAuthListener();
+    syncAuthSession();
+    return user;
+  }
+
+  // Export globals
+  global.getSupabaseClient = getSupabaseClient;
+  global.syncAuthSession = syncAuthSession;
+  global.getSafeReturnUrl = getSafeReturnUrl;
+  global.signUpWithEmail = signUpWithEmail;
+  global.signInWithEmail = signInWithEmail;
+  global.resendVerificationEmail = resendVerificationEmail;
+  global.signInWithGoogle = signInWithGoogle;
+  global.sendPasswordReset = sendPasswordReset;
+  global.updatePassword = updatePassword;
   global.getCurrentUser = getCurrentUser;
   global.saveUser = saveUser;
   global.logout = logout;
@@ -421,6 +756,15 @@
     USER_KEY: USER_KEY,
     ORDERS_KEY: ORDERS_KEY,
     TIFFIN_KEY: TIFFIN_KEY,
+    getSupabaseClient: getSupabaseClient,
+    syncAuthSession: syncAuthSession,
+    getSafeReturnUrl: getSafeReturnUrl,
+    signUpWithEmail: signUpWithEmail,
+    signInWithEmail: signInWithEmail,
+    resendVerificationEmail: resendVerificationEmail,
+    signInWithGoogle: signInWithGoogle,
+    sendPasswordReset: sendPasswordReset,
+    updatePassword: updatePassword,
     getCurrentUser: getCurrentUser,
     saveUser: saveUser,
     logout: logout,
@@ -433,4 +777,11 @@
     saveUserTiffinPlan: saveUserTiffinPlan,
     initAuthNav: initAuthNav
   };
+
+  // Auto-sync session on pages that don't call initAuthNav (e.g. login/signup)
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindSupabaseAuthListener);
+  } else {
+    bindSupabaseAuthListener();
+  }
 })(window);

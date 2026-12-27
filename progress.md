@@ -164,9 +164,10 @@ All routes are static `.html` files inside `landing-page/`:
 - **Existing API calls:**
   1. `POST https://api.web3forms.com/submit` — called from `landing-page/index.html` (`#site-contact-form`) using hardcoded `WEB3FORMS_ACCESS_KEY` (value hidden).
   2. `GET https://api.pexels.com/v1/search?query=...&per_page=1&orientation=landscape` — implemented in `landing-page/assets/js/images.js` (`getPhoto()`), guarded by `hasUsableApiKey()` so it does **not** fire requests while `PEXELS_API_KEY` remains the placeholder string `"YOUR_PEXELS_API_KEY"`.
-- **Authentication (frontend-only demo):**
-  - Google Identity Services (`https://accounts.google.com/gsi/client`) loaded in `login.html` and `signup.html`. `handleGoogleCredential()` base64url-decodes the JWT payload in the browser **without cryptographic signature verification** and saves `{ name, email, picture, provider: "google", loggedInAt }` to `localStorage`.
-  - Email/password login and signup save `{ name, email, picture: null, provider: "email", loggedInAt }` to `localStorage` without checking or storing credentials.
+- **Authentication (Supabase Auth):**
+  - Shared client in `landing-page/assets/js/auth.js` using `@supabase/supabase-js@2` (CDN) with **only** the public `SUPABASE_URL` & publishable (`anon`) key from `landing-page/assets/js/api-config.js`.
+  - Real email/password signup (stores `name` and `phone` in Auth metadata so Phase 2 trigger inserts into `public.profiles`), email verification + resend link, password reset (`resetPasswordForEmail` + `updateUser`), Google Sign-In via `signInWithOAuth({ provider: "google" })`, safe `next=` return redirect, and `signOut()` keeping `momsMagicCart` intact.
+  - Fake `+91` quick-login modal removed from `order.html` / `order.js`; guests clicking `Login to Proceed` redirect to `login.html?next=order.html` with their cart preserved.
 - **Client-side storage (`localStorage` keys):**
   - `momsMagicUser` — active demo user object
   - `momsMagicCart` — shared cart array between `order.html` and `explore.html`
@@ -287,13 +288,13 @@ All data files explicitly carry placeholder comments:
 - [~] **Phase 1 cleanup:** Unused/duplicate files listed for user approval (not deleted yet); Instagram URL & support email confirmation pending; minor `order.html` `58.4px` horizontal wheel shift in headless browser noted for real-device check
 - [~] **Phase 2 database:** SQL migrations, RPCs, seed data, and setup guide are written and audited locally — user needs to create the free Supabase project and run the 3 SQL files in SQL Editor
 - [x] Dish photography: All **37/37** dishes have compressed local `.jpg` files (`1200×800`, exact case-matched in `assets/data/images.js`); verified on `order.html` and `explore.html` with 0 fallback letters and 0 broken images *(optional later: swap/refresh the 2 Wikimedia non-veg photos or enable Render Pexels proxy)*
-- [~] Authentication: UI and Google Sign-In script wired, but demo-only (client-side JWT decode, no backend verification or password check)
+- [x] **Phase 3 (Supabase Auth):** Replaced demo `localStorage` login with `@supabase/supabase-js@2` in `auth.js`, `login.html`, and `signup.html` (email/password, email verification + resend, password reset, Google OAuth, `name` + `phone` metadata on signup, safe `next=` redirect, real `signOut()` keeping cart). Removed fake `+91` quick login on `order.html` / `order.js`. Verified UI, validation, redirects, cart persistence, and 0 console/GSI errors across all 6 pages on desktop & `375px` mobile.
 - [~] Web3Forms contact form: client code & validation verified; live email delivery awaits user end-to-end test
 
 ### Pending
 - [ ] Phase 1 wrap-up: delete approved unused/duplicate files, replace generic Instagram URL / confirm support email
 - [ ] Phase 2 live setup: create free Supabase project and run `001_initial_schema.sql`, `002_rpc_functions.sql`, and `seed.sql`
-- [ ] Phase 3: Real authentication (Supabase Auth: email/password, verification, reset, Google sign-in; remove fake `+91` quick login)
+- [~] **Phase 3 live auth test:** Code is wired and UI/validation verified; live signup/login/verification email/reset/Google OAuth flow awaits user enabling Google provider & Redirect URLs in Supabase Dashboard
 - [ ] Phase 4: Load dishes, add-ons, and daily tiffin menu from Supabase
 - [ ] Phase 5: Save addresses & COD orders via server-side function (validate items/totals, prevent duplicates)
 - [ ] Phase 6: Save tiffin plans in Supabase with India time, pause/skip & cancel

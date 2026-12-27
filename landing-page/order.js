@@ -136,15 +136,6 @@
   const addrCancelBtn = document.getElementById("addr-cancel-btn");
   const savedAddressesEmpty = document.getElementById("saved-addresses-empty");
   const savedAddressesList = document.getElementById("saved-addresses-list");
-
-  /* Quick login modal elements (order.html only) */
-  const quickAuthBackdrop = document.getElementById("quick-auth-backdrop");
-  const quickAuthCloseBtn = document.getElementById("quick-auth-close-btn");
-  const quickAuthForm = document.getElementById("quick-auth-form");
-  const quickAuthPhoneInput = document.getElementById("quick-auth-phone-input");
-  const quickAuthError = document.getElementById("quick-auth-error");
-  const quickAuthSubmit = document.getElementById("quick-auth-submit");
-  const quickAuthGuestBtn = document.getElementById("quick-auth-guest-btn");
   const checkoutForm = document.getElementById("checkout-form");
   const checkoutName = document.getElementById("checkout-name");
   const checkoutEmail = document.getElementById("checkout-email");
@@ -1349,26 +1340,6 @@
     });
   }
 
-  function openQuickAuthModal() {
-    if (!quickAuthBackdrop) return;
-    if (quickAuthError) quickAuthError.textContent = "";
-    quickAuthBackdrop.hidden = false;
-    document.body.style.overflow = "hidden";
-    if (quickAuthPhoneInput) {
-      setTimeout(function () {
-        quickAuthPhoneInput.focus();
-      }, 40);
-    }
-  }
-
-  function closeQuickAuthModal() {
-    if (!quickAuthBackdrop) return;
-    quickAuthBackdrop.hidden = true;
-    if (!cartDrawer.classList.contains("is-open") && customiseBackdrop.hidden) {
-      document.body.style.overflow = "";
-    }
-  }
-
   function showCheckoutForm() {
     checkoutForm.hidden = false;
     orderConfirmation.hidden = true;
@@ -1691,8 +1662,9 @@
   checkoutToggleBtn.addEventListener("click", function () {
     if (cart.length === 0) return;
     const user = loadUser();
-    if (!user && quickAuthBackdrop) {
-      openQuickAuthModal();
+    if (!user) {
+      saveCart();
+      window.location.href = "login.html?next=order.html";
       return;
     }
     if (drawerStep === "address") {
@@ -1701,74 +1673,6 @@
     }
     setDrawerStep("address");
   });
-
-  /* Quick Login Modal Controls (order.html only) */
-  if (quickAuthCloseBtn) {
-    quickAuthCloseBtn.addEventListener("click", closeQuickAuthModal);
-  }
-  if (quickAuthBackdrop) {
-    quickAuthBackdrop.addEventListener("click", function (event) {
-      if (event.target === quickAuthBackdrop) closeQuickAuthModal();
-    });
-  }
-  if (quickAuthPhoneInput && quickAuthSubmit) {
-    quickAuthPhoneInput.addEventListener("input", function () {
-      const digits = quickAuthPhoneInput.value.replace(/\D/g, "").slice(0, 10);
-      quickAuthPhoneInput.value = digits;
-      quickAuthSubmit.disabled = digits.length !== 10;
-      if (quickAuthError) quickAuthError.textContent = "";
-    });
-  }
-  if (quickAuthForm) {
-    quickAuthForm.addEventListener("submit", function (event) {
-      event.preventDefault();
-      const digits = quickAuthPhoneInput ? quickAuthPhoneInput.value.replace(/\D/g, "") : "";
-      if (digits.length !== 10) {
-        if (quickAuthError) {
-          quickAuthError.textContent = "Please enter a valid 10-digit mobile number.";
-        }
-        return;
-      }
-
-      // Frontend-only demo phone login: real accounts need backend OTP verification.
-      const phoneUser =
-        typeof saveUser === "function"
-          ? saveUser({
-              name: "Member " + digits.slice(-4),
-              email: digits + "@phone.momsmagic.demo",
-              picture: null,
-              provider: "phone",
-              loggedInAt: new Date().toISOString()
-            })
-          : null;
-
-      if (typeof initAuthNav === "function") {
-        initAuthNav({
-          authButtonsSelector: ".order-nav__actions .order-btn",
-          containerSelector: ".order-nav__actions",
-          beforeSelector: ".cart-trigger--desktop"
-        });
-      }
-      updateGreetingAndGuestUI(phoneUser);
-      renderOrderHistory(phoneUser);
-      if (checkoutPhone && !checkoutPhone.value) {
-        checkoutPhone.value = digits;
-      }
-
-      closeQuickAuthModal();
-      setDrawerStep("address");
-      if (phoneUser && getUserAddresses(phoneUser.email).length === 0) {
-        openAddressForm(null);
-      }
-      showToast("Logged in with +91 " + digits);
-    });
-  }
-  if (quickAuthGuestBtn) {
-    quickAuthGuestBtn.addEventListener("click", function () {
-      closeQuickAuthModal();
-      showCheckoutForm();
-    });
-  }
 
   /* Checkout Submission (frontend-only placeholder; payment is not connected) */
   checkoutForm.addEventListener("submit", function (event) {
@@ -1848,10 +1752,6 @@
   /* Escape key closes overlays */
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
-    if (quickAuthBackdrop && !quickAuthBackdrop.hidden) {
-      closeQuickAuthModal();
-      return;
-    }
     if (!customiseBackdrop.hidden) closeCustomiseModal();
     if (cartDrawer.classList.contains("is-open")) closeCartDrawer();
     if (menuToggle && menuLinks && menuLinks.classList.contains("is-open")) {
