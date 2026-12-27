@@ -13,11 +13,13 @@
   const CONFIG = {
     // After deploying the backend to Render, replace the production URL below:
     // e.g. "https://moms-magic-api.onrender.com" (no trailing slash)
-    API_BASE_URL: isLocalHost ? "http://localhost:3000" : "",
+    API_BASE_URL: isLocalHost
+      ? "https://mom-s-magic-landing-page.vercel.app"
+      : "",
 
     // Public Supabase config (Phase 3 — safe for browser, protected by RLS)
-    SUPABASE_URL: "",
-    SUPABASE_ANON_KEY: ""
+    SUPABASE_URL: "https://adrbdmqrhqnprvavxpio.supabase.co",
+    SUPABASE_ANON_KEY: "sb_publishable_DjXoH4ZjByqkWpnv_gkElw_QXmT8eM1",
   };
 
   function apiUrl(path) {
