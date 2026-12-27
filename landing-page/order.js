@@ -1,10 +1,9 @@
 /* ==========================================================================
    Mom's Magic — Ordering Page Logic (order.js)
    Plain vanilla JavaScript — no frameworks.
-   Data stored in localStorage under:
-     - "momsMagicCart"   (cart items array)
-     - "momsMagicUser"   (optional Google Sign-In user profile)
-     - "momsMagicOrders" (frontend-only demo order history)
+   Data stored in localStorage / Supabase:
+     - "momsMagicCart" (cart items array in browser)
+     - Addresses, orders & totals saved in Supabase via RLS + place_order RPC
    ========================================================================== */
 
 (function () {
@@ -50,6 +49,10 @@
   let selectedAddressId = null;
   let editingAddressId = null;
   let selectedAddressLabel = "Home";
+  let cachedAddresses = [];
+  let isPlacingOrder = false;
+  let isSavingAddress = false;
+  let pendingIdempotencyKey = null;
 
   /* ------------------------------------------------------------------------
      DOM REFERENCES
@@ -225,13 +228,9 @@
     }
   }
 
-  function renderOrderHistory(user) {
+  async function renderOrderHistory(user) {
     if (!myOrdersSection || !myOrdersEmpty || !myOrdersList) return;
     const isHashTarget = window.location.hash === "#my-orders";
-    const orders =
-      user && user.email && typeof getUserOrders === "function"
-        ? getUserOrders(user.email)
-        : [];
 
     if (!user && !isHashTarget) {
       myOrdersSection.hidden = true;
@@ -240,13 +239,36 @@
 
     myOrdersSection.hidden = false;
 
-    if (myOrdersSubtitle) {
-      myOrdersSubtitle.textContent = user
-        ? "Saved orders for " + user.email
-        : "Log in to save your order history";
+    if (!user) {
+      if (myOrdersSubtitle) {
+        myOrdersSubtitle.textContent = "Log in to view your order history";
+      }
+      myOrdersEmpty.textContent = "No orders yet — log in to see your orders.";
+      myOrdersEmpty.hidden = false;
+      myOrdersList.hidden = true;
+      return;
     }
 
+    if (myOrdersSubtitle) {
+      myOrdersSubtitle.textContent = "Orders for " + user.email;
+    }
+    myOrdersEmpty.textContent = "Loading your orders...";
+    myOrdersEmpty.hidden = false;
+    myOrdersList.hidden = true;
     myOrdersList.innerHTML = "";
+
+    let orders = [];
+    try {
+      if (typeof MomsMagicOrdersAPI !== "undefined") {
+        orders = await MomsMagicOrdersAPI.listMyOrders();
+      }
+    } catch {
+      myOrdersEmpty.textContent = "Could not load orders right now. Please refresh to retry.";
+      myOrdersEmpty.hidden = false;
+      myOrdersList.hidden = true;
+      return;
+    }
+
     if (orders.length === 0) {
       myOrdersEmpty.textContent = "No orders yet";
       myOrdersEmpty.hidden = false;
@@ -266,28 +288,48 @@
 
       const dateEl = document.createElement("span");
       dateEl.className = "history-item__date";
-      dateEl.textContent = formatOrderDate(order.placedAt) + (order.id ? " · " + order.id : "");
+      const code = order.order_code || order.id || "";
+      dateEl.textContent = formatOrderDate(order.created_at) + (code ? " · " + code : "");
 
       const totalEl = document.createElement("span");
       totalEl.className = "history-item__total";
-      totalEl.textContent = formatINR(order.total || order.subtotal || 0);
+      totalEl.textContent = formatINR(order.total_amount || order.subtotal || 0);
 
       top.appendChild(dateEl);
       top.appendChild(totalEl);
 
       const itemsEl = document.createElement("p");
       itemsEl.className = "history-item__items";
-      const itemsText = Array.isArray(order.items)
-        ? order.items
+      const itemsText = Array.isArray(order.order_items)
+        ? order.order_items
             .map(function (it) {
-              return (it.qty || 1) + "× " + (it.name || "Dish");
+              return (it.quantity || 1) + "× " + (it.dish_name || "Dish");
             })
             .join(", ")
         : "";
       itemsEl.textContent = itemsText || "Order items";
 
+      const metaRow = document.createElement("div");
+      metaRow.className = "history-item__meta";
+
+      const statusKey = String(order.order_status || "pending").toLowerCase();
+      const statusBadge = document.createElement("span");
+      statusBadge.className = "history-item__status history-item__status--" + statusKey;
+      statusBadge.textContent =
+        typeof MomsMagicOrdersAPI !== "undefined"
+          ? MomsMagicOrdersAPI.formatStatusLabel(statusKey)
+          : statusKey;
+
+      const payEl = document.createElement("span");
+      payEl.className = "history-item__payment";
+      payEl.textContent = "Cash on Delivery · " + (order.payment_status === "paid" ? "Paid" : "Pay on delivery");
+
+      metaRow.appendChild(statusBadge);
+      metaRow.appendChild(payEl);
+
       card.appendChild(top);
       card.appendChild(itemsEl);
+      card.appendChild(metaRow);
       myOrdersList.appendChild(card);
     });
   }
@@ -894,10 +936,12 @@
         name: entry.name,
         unitPrice: entry.unitPrice,
         summary: entry.summary || "",
+        customisations: entry.customisations || {},
         qty: 1
       });
     }
 
+    pendingIdempotencyKey = null;
     saveCart();
     renderCart();
   }
@@ -937,22 +981,32 @@
     }
   }
 
-  function getUserAddresses(email) {
-    if (!email) return [];
-    const map = getAddressMap();
-    const list = map[email.trim().toLowerCase()];
-    return Array.isArray(list) ? list : [];
+  function getUserAddresses() {
+    return cachedAddresses.slice();
   }
 
-  function saveUserAddresses(email, list) {
-    if (!email) return;
-    const map = getAddressMap();
-    map[email.trim().toLowerCase()] = list;
-    try {
-      localStorage.setItem(ADDRESSES_KEY, JSON.stringify(map));
-    } catch {
-      // Ignore storage quota errors
+  function saveUserAddresses(_email, list) {
+    cachedAddresses = Array.isArray(list) ? list.slice() : [];
+  }
+
+  async function refreshAddressesFromDatabase() {
+    const user = loadUser();
+    if (!user || typeof MomsMagicOrdersAPI === "undefined") {
+      cachedAddresses = [];
+      return [];
     }
+    try {
+      cachedAddresses = await MomsMagicOrdersAPI.listAddresses();
+    } catch {
+      cachedAddresses = [];
+      if (savedAddressesEmpty) {
+        savedAddressesEmpty.textContent = "Could not load saved addresses. Please add one above.";
+        savedAddressesEmpty.hidden = false;
+      }
+    }
+    renderSavedAddresses();
+    updateProceedBar();
+    return cachedAddresses;
   }
 
   function getCartTotals() {
@@ -1141,7 +1195,8 @@
     }
   }
 
-  function placeOrderFromSavedAddress() {
+  async function placeOrderFromSavedAddress() {
+    if (isPlacingOrder) return;
     const currentUser = loadUser();
     if (!currentUser || !currentUser.email || cart.length === 0) return;
     const addresses = getUserAddresses(currentUser.email);
@@ -1154,46 +1209,55 @@
       return;
     }
 
-    const totals = getCartTotals();
-    const newOrder = {
-      id: "MM-" + Date.now().toString().slice(-6),
-      customer: {
-        name: chosen.name || currentUser.name || "",
-        email: currentUser.email,
-        phone: chosen.phone || "",
-        address: (chosen.label ? chosen.label + ": " : "") + chosen.address
-      },
-      items: cart.slice(),
-      subtotal: totals.subtotal,
-      tip: totals.tip,
-      total: totals.grandTotal,
-      placedAt: new Date().toISOString()
-    };
-
-    if (typeof saveUserOrder === "function") {
-      saveUserOrder(currentUser.email, newOrder);
-      renderOrderHistory(currentUser);
+    if (!pendingIdempotencyKey && typeof MomsMagicOrdersAPI !== "undefined") {
+      pendingIdempotencyKey = MomsMagicOrdersAPI.generateIdempotencyKey();
     }
 
-    cart = [];
-    tipAmount = 0;
-    drawerStep = "cart";
-    if (tipCustomWrap) tipCustomWrap.hidden = true;
-    if (tipCustomInput) tipCustomInput.value = "";
-    syncTipPills();
-    saveCart();
-    closeAddressForm();
+    isPlacingOrder = true;
+    checkoutToggleBtn.disabled = true;
+    if (cartProceedText) cartProceedText.textContent = "Placing order...";
 
-    orderConfirmationText.textContent =
-      "Thank you, " +
-      (newOrder.customer.name || "Friend") +
-      "! Your demo order " +
-      newOrder.id +
-      " (" +
-      formatINR(totals.grandTotal) +
-      ") has been saved to My Orders.";
-    orderConfirmation.hidden = false;
-    renderCart();
+    try {
+      const result = await MomsMagicOrdersAPI.placeOrder({
+        idempotencyKey: pendingIdempotencyKey,
+        customerName: chosen.name || currentUser.name || "",
+        customerEmail: currentUser.email,
+        customerPhone: chosen.phone || "",
+        deliveryAddress: (chosen.label ? chosen.label + ": " : "") + chosen.address,
+        tipAmount: getCartTotals().tip,
+        cartItems: cart
+      });
+
+      pendingIdempotencyKey = null;
+      cart = [];
+      tipAmount = 0;
+      drawerStep = "cart";
+      if (tipCustomWrap) tipCustomWrap.hidden = true;
+      if (tipCustomInput) tipCustomInput.value = "";
+      syncTipPills();
+      saveCart();
+      closeAddressForm();
+
+      orderConfirmationText.textContent =
+        "Thank you, " +
+        (chosen.name || currentUser.name || "Friend") +
+        "! Order " +
+        result.order_code +
+        " (" +
+        formatINR(result.total_amount) +
+        ", Cash on Delivery · Status: " +
+        MomsMagicOrdersAPI.formatStatusLabel(result.order_status) +
+        ") has been placed and added to My Orders.";
+      orderConfirmation.hidden = false;
+      renderCart();
+      renderOrderHistory(currentUser);
+    } catch (err) {
+      showToast((err && err.message) || "Could not place order. Please try again.");
+    } finally {
+      isPlacingOrder = false;
+      checkoutToggleBtn.disabled = false;
+      updateProceedBar();
+    }
   }
 
   function renderCart() {
@@ -1525,7 +1589,17 @@
       dishId: activeDish.id,
       name: activeDish.name + " (Custom)",
       unitPrice: unitPrice,
-      summary: summary
+      summary: summary,
+      customisations: {
+        rotis: customState.rotis,
+        rice_id: customState.riceId,
+        include_dal: customState.dalIncluded,
+        dal_type_id: customState.dalTypeId,
+        sabzi_id: customState.sabziId,
+        salad: customState.salad,
+        curd: customState.curd,
+        addon_ids: customState.addonIds.slice()
+      }
     });
 
     showToast("Customised " + activeDish.name + " added to cart");
@@ -1607,8 +1681,9 @@
   }
 
   if (addressForm) {
-    addressForm.addEventListener("submit", function (event) {
+    addressForm.addEventListener("submit", async function (event) {
       event.preventDefault();
+      if (isSavingAddress) return;
       const user = loadUser();
       if (!user || !user.email) return;
 
@@ -1636,36 +1711,47 @@
       }
       if (!valid) return;
 
-      const list = getUserAddresses(user.email);
-      if (editingAddressId) {
-        const idx = list.findIndex(function (a) { return a.id === editingAddressId; });
-        if (idx >= 0) {
-          list[idx] = {
-            id: editingAddressId,
-            label: selectedAddressLabel,
-            name: nameVal,
-            phone: phoneRaw,
-            address: textVal
-          };
-          selectedAddressId = editingAddressId;
-        }
-      } else {
-        const newAddr = {
-          id: "ADDR-" + Date.now().toString(36),
+      const saveBtn = addressForm.querySelector('button[type="submit"]');
+      isSavingAddress = true;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Saving...";
+      }
+
+      try {
+        const saved = await MomsMagicOrdersAPI.saveAddress({
+          id: editingAddressId,
           label: selectedAddressLabel,
           name: nameVal,
           phone: phoneRaw,
           address: textVal
-        };
-        list.unshift(newAddr);
-        selectedAddressId = newAddr.id;
-      }
+        });
 
-      saveUserAddresses(user.email, list);
-      closeAddressForm();
-      renderSavedAddresses();
-      updateProceedBar();
-      showToast("Address saved!");
+        const list = cachedAddresses.slice();
+        const idx = list.findIndex(function (a) { return a.id === saved.id; });
+        if (idx >= 0) {
+          list[idx] = saved;
+        } else {
+          list.unshift(saved);
+        }
+        cachedAddresses = list;
+        selectedAddressId = saved.id;
+
+        closeAddressForm();
+        renderSavedAddresses();
+        updateProceedBar();
+        showToast("Address saved!");
+      } catch (err) {
+        if (addrTextError) {
+          addrTextError.textContent = (err && err.message) || "Could not save address. Please try again.";
+        }
+      } finally {
+        isSavingAddress = false;
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Save Address";
+        }
+      }
     });
   }
 
@@ -1684,14 +1770,18 @@
     setDrawerStep("address");
   });
 
-  /* Checkout Submission (frontend-only placeholder; payment is not connected) */
-  checkoutForm.addEventListener("submit", function (event) {
+  /* Checkout Submission (Cash on Delivery via server-side place_order RPC) */
+  checkoutForm.addEventListener("submit", async function (event) {
     event.preventDefault();
+    if (isPlacingOrder) return;
 
     checkoutNameError.textContent = "";
     if (checkoutEmailError) checkoutEmailError.textContent = "";
     checkoutPhoneError.textContent = "";
     checkoutAddressError.textContent = "";
+    const submitError = document.getElementById("checkout-submit-error");
+    const submitBtn = document.getElementById("checkout-submit-btn");
+    if (submitError) submitError.textContent = "";
 
     const nameVal = checkoutName.value.trim();
     const emailVal = checkoutEmail ? checkoutEmail.value.trim() : "";
@@ -1704,7 +1794,7 @@
       checkoutNameError.textContent = "Please enter your name.";
       valid = false;
     }
-    if (emailVal && !emailPattern.test(emailVal)) {
+    if (!emailVal || !emailPattern.test(emailVal)) {
       if (checkoutEmailError) checkoutEmailError.textContent = "Please enter a valid email address.";
       valid = false;
     }
@@ -1720,43 +1810,60 @@
     if (!valid) return;
 
     const currentUser = loadUser();
-    const subtotal = cart.reduce(function (sum, item) {
-      return sum + item.unitPrice * item.qty;
-    }, 0);
-
-    const newOrder = {
-      id: "MM-" + Date.now().toString().slice(-6),
-      customer: {
-        name: nameVal,
-        email: emailVal || (currentUser ? currentUser.email : ""),
-        phone: checkoutPhone.value.trim(),
-        address: addressVal
-      },
-      items: cart.slice(),
-      subtotal: subtotal,
-      placedAt: new Date().toISOString()
-    };
-
-    if (currentUser && currentUser.email && typeof saveUserOrder === "function") {
-      saveUserOrder(currentUser.email, newOrder);
-      renderOrderHistory(currentUser);
+    if (!pendingIdempotencyKey && typeof MomsMagicOrdersAPI !== "undefined") {
+      pendingIdempotencyKey = MomsMagicOrdersAPI.generateIdempotencyKey();
     }
 
-    cart = [];
-    saveCart();
-    checkoutForm.reset();
-    checkoutForm.hidden = true;
-    orderConfirmationText.textContent =
-      "Thank you, " +
-      nameVal +
-      "! Your demo order " +
-      newOrder.id +
-      " (" +
-      formatINR(subtotal) +
-      ") has been placed" +
-      (currentUser ? " and saved to My Orders." : " as a guest.");
-    orderConfirmation.hidden = false;
-    renderCart();
+    isPlacingOrder = true;
+    const origLabel = submitBtn ? submitBtn.textContent : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Placing order...";
+    }
+
+    try {
+      const result = await MomsMagicOrdersAPI.placeOrder({
+        idempotencyKey: pendingIdempotencyKey,
+        customerName: nameVal,
+        customerEmail: emailVal,
+        customerPhone: checkoutPhone.value.trim(),
+        deliveryAddress: addressVal,
+        tipAmount: getCartTotals().tip,
+        cartItems: cart
+      });
+
+      pendingIdempotencyKey = null;
+      cart = [];
+      tipAmount = 0;
+      saveCart();
+      checkoutForm.reset();
+      checkoutForm.hidden = true;
+      orderConfirmationText.textContent =
+        "Thank you, " +
+        nameVal +
+        "! Order " +
+        result.order_code +
+        " (" +
+        formatINR(result.total_amount) +
+        ", Cash on Delivery · Status: " +
+        MomsMagicOrdersAPI.formatStatusLabel(result.order_status) +
+        ") has been placed" +
+        (currentUser ? " and added to My Orders." : ".");
+      orderConfirmation.hidden = false;
+      renderCart();
+      if (currentUser) renderOrderHistory(currentUser);
+    } catch (err) {
+      if (submitError) {
+        submitError.textContent =
+          (err && err.message) || "Could not place order. Please try again.";
+      }
+    } finally {
+      isPlacingOrder = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origLabel || "Place Order (Cash on Delivery)";
+      }
+    }
   });
 
   /* Escape key closes overlays */
@@ -1784,6 +1891,14 @@
 
   updateGreetingAndGuestUI(activeUser);
   renderOrderHistory(activeUser);
+  refreshAddressesFromDatabase();
+
+  window.addEventListener("momsMagicAuthChanged", function (event) {
+    const nextUser = event && event.detail ? event.detail.user : loadUser();
+    updateGreetingAndGuestUI(nextUser);
+    renderOrderHistory(nextUser);
+    refreshAddressesFromDatabase();
+  });
 
   window.addEventListener("hashchange", function () {
     renderOrderHistory(loadUser());

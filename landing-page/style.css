@@ -2305,6 +2305,52 @@ button:focus-visible {
 }
 
 .history-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+}
+
+.history-item__status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.6rem;
+  border-radius: var(--radius-full);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background-color: #f3e9da;
+  color: #5c3d2e;
+}
+
+.history-item__status--pending,
+.history-item__status--confirmed {
+  background-color: #fff3df;
+  color: #805200;
+}
+
+.history-item__status--preparing,
+.history-item__status--out_for_delivery {
+  background-color: #e9f2ff;
+  color: #1d4e89;
+}
+
+.history-item__status--delivered {
+  background-color: #e7f5ea;
+  color: #1f5c31;
+}
+
+.history-item__status--cancelled {
+  background-color: #fde8e8;
+  color: #8b1e1e;
+}
+
+.history-item__payment {
+  font-size: 0.74rem;
+  color: #765a4b;
+}
+
+.history-item__meta {
   font-size: 0.78rem;
   color: #765a4b;
 }

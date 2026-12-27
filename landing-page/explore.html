@@ -488,11 +488,12 @@
           <p class="order-error" id="checkout-address-error" role="alert"></p>
         </div>
 
-        <button type="submit" class="order-btn order-btn--primary order-btn--full">
-          Place Order
+        <button type="submit" class="order-btn order-btn--primary order-btn--full" id="checkout-submit-btn">
+          Place Order (Cash on Delivery)
         </button>
 
-        <p class="checkout-note">Payment is not connected yet.</p>
+        <p class="order-error" id="checkout-submit-error" role="alert"></p>
+        <p class="checkout-note">Cash on Delivery — totals are verified on our server when you place your order.</p>
       </form>
 
       <div class="order-confirmation" id="order-confirmation" hidden role="status" aria-live="polite">
@@ -501,9 +502,9 @@
             <path d="M20 6 9 17l-5-5" />
           </svg>
         </div>
-        <h3 class="order-confirmation__title">Order Saved!</h3>
+        <h3 class="order-confirmation__title">Order Placed!</h3>
         <p class="order-confirmation__text" id="order-confirmation-text"></p>
-        <p class="checkout-note">Payment is not connected yet.</p>
+        <p class="checkout-note">Payment method: Cash on Delivery.</p>
       </div>
     </div>
 
@@ -529,6 +530,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/auth.js"></script>
   <script src="assets/js/menu-api.js"></script>
+  <script src="assets/js/orders-api.js"></script>
   <script src="assets/data/dishes.js"></script>
   <script src="assets/js/meal-filter.js"></script>
   <script src="assets/data/images.js"></script>
