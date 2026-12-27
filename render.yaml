@@ -1,0 +1,25 @@
+# Render Blueprint — Backend API Web Service ONLY
+# Frontend (landing-page/) is deployed on Vercel via vercel.json.
+# Fill in all sync: false environment variables inside the Render Dashboard.
+
+services:
+  - type: web
+    name: moms-magic-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOWED_ORIGINS
+        sync: false # e.g. https://your-project.vercel.app,http://localhost:8080
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: PEXELS_API_KEY
+        sync: false # optional: enables /api/photos proxy without exposing key on Vercel

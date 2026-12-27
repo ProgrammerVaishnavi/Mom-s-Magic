@@ -6,8 +6,9 @@ Read `progress.md` before any task. It describes the current code.
 
 ## Stack
 - Frontend: plain HTML, CSS and vanilla JavaScript in `landing-page/`. No framework, no bundler.
-- Backend: Supabase (Postgres, Auth, Row Level Security, database functions / Edge Functions).
-- Hosting: Render Static Site, publish directory `landing-page/` only. Backend stays on Supabase.
+- Frontend Hosting: Vercel (static site, output directory `landing-page/` only via `vercel.json`).
+- Backend: Node.js + Express API in `backend/`, hosted on Render (`render.yaml`).
+- Database & Auth: Supabase (Postgres, Auth, Row Level Security, database RPC functions in `supabase/`).
 - Contact form: keep Web3Forms.
 - Payments: Cash on Delivery for version 1.
 

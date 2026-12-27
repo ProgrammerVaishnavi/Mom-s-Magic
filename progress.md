@@ -1,6 +1,6 @@
 # Mom's Magic — Project Progress & Technical Handoff
 
-> Generated strictly from actual repository files and updated **2026-12-27** after **Phase 0**, **Phase 1 (non-destructive cleanup)**, and **Phase 2 (Supabase SQL migrations, RPCs, seed data, setup guide)**. No secrets, API keys, access keys, client IDs, or tokens are included here — only variable names and file locations.
+> Generated strictly from actual repository files and updated **2026-12-27** for **Vercel (frontend) + Render (backend) + Supabase (database/auth)** compatibility. No secrets, API keys, access keys, client IDs, or tokens are included here — only variable names and file locations.
 
 ---
 
@@ -21,8 +21,10 @@
 - **Language:** HTML5, CSS3, JavaScript (ES5/ES6+, browser globals & IIFEs)
 - **Styling:** Custom CSS with CSS custom properties (`style.css`, `order.css`, `explore.css`, `tiffin.css`)
 - **Fonts (CDN):** Google Fonts — `Literata` (serif headings) and `Plus Jakarta Sans` (body/UI sans)
-- **Git repository:** Initialized on branch `main` (root commit `8d91dac`) with `.gitignore` excluding `client_secret_*.json`, `.env*`, and `*.zip`.
-- **Package manager:** Not found (no `package.json`, `package-lock.json`, `yarn.lock`, or `pnpm-lock.yaml`)
+- **Git repository:** Initialized on branch `main` with `.gitignore` excluding `client_secret_*.json`, `.env*`, `*.zip`, and `node_modules/`.
+- **Frontend hosting config:** `vercel.json` (static output directory `landing-page/`, no build command, security headers + asset cache headers).
+- **Backend API (`backend/`):** Node.js (`>=20`) + Express (`4.21.2`), `cors`, `helmet`, `express-rate-limit`, `dotenv`, `@supabase/supabase-js` — configured for **Render** via `render.yaml`.
+- **Frontend package manager / build tool:** Not found (no frontend framework or bundler).
 - **Build tool:** Not found (no Vite, Webpack, Parcel, or bundler config)
 - **Third-party client scripts / APIs:**
   - Google Identity Services (`https://accounts.google.com/gsi/client`) — version managed by Google CDN
@@ -40,9 +42,16 @@
 Mom's Magic/
 ├── .gitignore                           # Excludes client_secret_*.json, .env*, *.zip, OS/editor files, node_modules/
 ├── .env.example                         # Environment variable name template (zero secrets)
-├── AGENTS.md                            # Project working & security rules (Supabase + Render Static Site)
+├── vercel.json                          # Vercel static frontend config (publishes landing-page/ only + security headers)
+├── render.yaml                          # Render Blueprint for backend/ Express Web Service (/health check, env var names)
+├── DEPLOYMENT.md                        # Click-by-click Vercel + Render + Supabase deployment guide
+├── AGENTS.md                            # Project working & security rules (Vercel frontend + Render backend + Supabase)
 ├── PROMPTS.md                           # 10-phase roadmap (Phase 0 through Phase 9)
 ├── progress.md                          # This handoff document
+├── backend/                             # Render Node.js/Express API service (connects Vercel frontend to Supabase)
+│   ├── package.json                     # Express, CORS, Helmet, rate-limit, dotenv, @supabase/supabase-js
+│   ├── .env.example                     # Backend env var template (zero secrets)
+│   └── server.js                        # /health, /api/menu, /api/tiffin/today, /api/orders, /api/tiffin/subscriptions, /api/photos proxy
 ├── supabase/                            # Phase 2 Supabase database layer (not yet applied to a live project)
 │   ├── README.md                        # Click-by-click guide to create Supabase project, run SQL, set admin & OAuth URLs
 │   ├── seed.sql                         # Idempotent sample seed data (37 dishes, 30 addons, 4 tiffin slots; is_sample_data = true)
@@ -90,6 +99,7 @@ Mom's Magic/
         │   ├── images.js                # Local asset path map (IMAGES) + legacy loadImage() helper
         │   └── fallbacks.js             # Legacy SVG fallback generator (no longer loaded by order.html)
         └── js/
+            ├── api-config.js            # Runtime API_BASE_URL config for Vercel frontend -> Render backend (no secrets)
             ├── auth.js                  # Shared frontend-only auth, navbar profile widget/dropdown, per-email localStorage history helpers
             ├── images.js                # Pexels API getPhoto() helper (localStorage cache "momsMagicImages"), IMAGE_QUERIES map, applyPhotoWithFallback()
             └── meal-filter.js           # Shared multi-select Meal Type dropdown & URL query-string filter sync helper
@@ -227,11 +237,10 @@ All data files explicitly carry placeholder comments:
 
 ## Deployment details
 
-- **Hosting setup:** Not found (no hosting config files)
-- **Domain:** Not found
-- **Rendering mode:** Purely static client-side HTML/CSS/JS (must serve `landing-page/` as the publish root — **not** the parent folder containing `client_secret_*.json`)
-- **Required runtime version:** None required for current static site; if adding a backend later, Node.js/Python runtime version is `Unclear` (not yet chosen).
-- **Important deployment note:** Add the live HTTPS origin to Google Cloud Console **Authorized JavaScript origins** so Google Sign-In works outside localhost.
+- **Hosting setup:** Configured via `vercel.json` (**Vercel** static frontend publishing `landing-page/` only) and `render.yaml` (**Render** Node.js Web Service running `backend/server.js`). See `DEPLOYMENT.md` for click-by-click setup.
+- **Domain:** Not found (update `ALLOWED_ORIGINS` on Render, `API_BASE_URL` in `landing-page/assets/js/api-config.js`, Supabase Redirect URLs, and Google Cloud origins after deployment).
+- **Rendering mode:** Static client-side HTML/CSS/JS on Vercel + REST API server on Render (`node >= 20`).
+- **Important deployment note:** Only `landing-page/` is published to Vercel, keeping `client_secret_*.json`, `backend/`, `supabase/`, and `.env` private. Add the live HTTPS Vercel origin to Render `ALLOWED_ORIGINS`, Supabase Auth, and Google Cloud Console.
 
 ---
 
@@ -263,6 +272,7 @@ All data files explicitly carry placeholder comments:
 ### Done
 - [x] **Phase 0:** Created `.gitignore` (excludes `client_secret_*.json`, `.env*`, `*.zip`), copied `AGENTS.md` and `PROMPTS.md` to root, initialized Git (`main`), confirmed zero secrets/zips tracked, created initial commit (`8d91dac`)
 - [x] **Phase 1 (non-destructive):** Unified copyright year to `© 2026` on `tiffin.html`; compressed 35 oversized dish/category JPGs (`30.03 MB -> 5.54 MB`, saving `24.50 MB`); added `overflow-x: clip` (`style.css`/`order.css`), `min-width: 0` (`.order-page main`), and `visibility: hidden; pointer-events: none;` on closed `.cart-drawer` (open/close verified)
+- [x] **Vercel + Render compatibility:** Added `vercel.json` (static `landing-page/` + security headers), `render.yaml` (Render Web Service Blueprint), `backend/` Express API scaffold (`server.js`, `package.json`, `.env.example`), `landing-page/assets/js/api-config.js`, and `DEPLOYMENT.md`; updated `AGENTS.md` and `progress.md`
 - [x] **Phase 2 (SQL files ready):** Created `.env.example`, `supabase/migrations/001_initial_schema.sql` (8 tables + RLS + triggers + `is_admin()`), `supabase/migrations/002_rpc_functions.sql` (server-side pricing, `Asia/Kolkata` date validation, idempotency, pause/cancel RPCs), `supabase/seed.sql` (37 dishes, 30 addons, 4 tiffin slots marked `is_sample_data = true`), and click-by-click `supabase/README.md` (audited: 8/8 RLS, balanced `$$`, all addon IDs matched, 0 secret leaks)
 - [x] Landing page (`index.html`) with hero video, real offering/tiffin claims, Share modal, Info/Privacy/Terms/Help modals
 - [x] Contact & Reviews modal (`#site-contact-form`) wired to Web3Forms with required Name/Email/Message, validation, honeypot, disabled `"Sending..."` state, and inline status
