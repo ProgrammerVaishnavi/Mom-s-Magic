@@ -854,6 +854,92 @@
   font-style: italic;
 }
 
+.tiffin-cod-note {
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background-color: var(--order-cream);
+  border: 1px solid var(--order-border);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--order-brown);
+  margin-bottom: 0.5rem;
+}
+
+/* My Tiffin Plan status badges & inline pause/cancel controls */
+.history-item__status--active {
+  background-color: #e7f5ea;
+  color: #1f5c31;
+}
+
+.history-item__status--paused {
+  background-color: #e9f2ff;
+  color: #1d4e89;
+}
+
+.history-item__status--completed {
+  background-color: #f3e9da;
+  color: #5c3d2e;
+}
+
+.history-item__pause-note {
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #1d4e89;
+}
+
+.history-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.7rem;
+}
+
+.history-cancel-btn {
+  color: #8b1e1e;
+  border-color: rgba(139, 30, 30, 0.3);
+}
+
+.history-cancel-btn:hover:not(:disabled) {
+  background-color: #fde8e8;
+  border-color: rgba(139, 30, 30, 0.55);
+}
+
+.history-pause-form {
+  margin-top: 0.7rem;
+  padding: 0.85rem;
+  border-radius: 12px;
+  background-color: var(--order-cream);
+  border: 1px solid var(--order-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.history-pause-form[hidden] {
+  display: none !important;
+}
+
+.history-pause-form__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.history-pause-form__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 480px) {
+  .history-pause-form__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Mobile Fixed Bottom Trigger Bar */
 .mobile-summary-bar {
   position: fixed;

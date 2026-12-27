@@ -2,19 +2,20 @@
    Mom's Magic — Daily Tiffin "Today's Meal" Logic (tiffin.js)
    Plain vanilla JavaScript — no frameworks.
    Reuses:
-     - assets/js/auth.js            (navbar account state & email-keyed plans)
+     - assets/js/auth.js            (navbar account state & session)
+     - assets/js/menu-api.js        (today's tiffin menu & IST date helpers)
+     - assets/js/tiffin-api.js      (Supabase RPCs: create, list, pause, cancel)
+     - assets/data/delivery.js      (Lucknow & 9 PM IST pause cutoff helper)
      - assets/data/images.js        (local slot photo fallback map IMAGES)
      - assets/js/images.js          (getPhoto Pexels helper & cache)
-     - assets/data/todays-menu.js   (todaysMenu)
-     - assets/data/tiffin-options.js (tiffinOptions)
-   Saves tiffin plans to localStorage under "momsMagicTiffin".
+     - assets/data/todays-menu.js   (fallback schema)
+     - assets/data/tiffin-options.js (fallback option schema)
    Never reads or modifies "momsMagicCart".
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const TIFFIN_KEY = "momsMagicTiffin";
   const SLOT_ORDER = ["breakfast", "brunch", "lunch", "dinner"];
   const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
   const DAY_NAMES = {
@@ -43,13 +44,18 @@
   };
 
   /* ------------------------------------------------------------------------
-     DATE & CURRENCY HELPERS
+     DATE & CURRENCY HELPERS (India time: Asia/Kolkata)
      ------------------------------------------------------------------------ */
-  function toISODate(date) {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return y + "-" + m + "-" + d;
+  function getTodayIST() {
+    if (typeof MomsMagicMenuAPI !== "undefined" && typeof MomsMagicMenuAPI.getTodayIST === "function") {
+      return MomsMagicMenuAPI.getTodayIST();
+    }
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date());
   }
 
   function formatINR(amount) {
@@ -62,6 +68,18 @@
     if (parts.length !== 3 || parts.some(isNaN)) return iso;
     const d = new Date(parts[0], parts[1] - 1, parts[2]);
     return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  function formatTimestampIST(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
   }
 
   function countScheduledDaysInRange(startStr, planType, selectedDayNums) {
@@ -96,13 +114,25 @@
   /* ------------------------------------------------------------------------
      STATE (each slot stores its own independent customisation)
      ------------------------------------------------------------------------ */
-  const todayISO = toISODate(new Date());
+  const todayISO = getTodayIST();
   const selectedSlots = new Set(["lunch"]);
   const slotCustom = {};
   SLOT_ORDER.forEach(function (slotId) {
     const slot = todaysMenu.slots[slotId];
     if (slot) slotCustom[slotId] = createDefaultSlotState(slot);
   });
+
+  let currentIdempotencyKey =
+    typeof MomsMagicTiffinAPI !== "undefined"
+      ? MomsMagicTiffinAPI.generateIdempotencyKey()
+      : "tiffin-" + Date.now().toString(36);
+
+  function resetIdempotencyKey() {
+    currentIdempotencyKey =
+      typeof MomsMagicTiffinAPI !== "undefined"
+        ? MomsMagicTiffinAPI.generateIdempotencyKey()
+        : "tiffin-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+  }
 
   const planState = {
     planType: "one-day",
@@ -149,8 +179,7 @@
   const pauseErrorEl = document.getElementById("pause-error");
   const summaryPriceNote = document.getElementById("summary-price-note");
   const summaryTotalEl = document.getElementById("summary-total");
-  const demoAckCheckbox = document.getElementById("demo-ack");
-  const demoErrorEl = document.getElementById("demo-error");
+  const submitErrorEl = document.getElementById("submit-error");
   const guestNoticeEl = document.getElementById("guest-tiffin-notice");
   const confirmBtn = document.getElementById("confirm-btn");
   const confirmationBox = document.getElementById("subscription-confirmation");
@@ -400,9 +429,14 @@
 
       const priceBox = document.createElement("div");
       priceBox.className = "meal-slot-card__price-box";
-      priceBox.innerHTML =
-        '<span class="meal-slot-card__price-label">Base price</span>' +
-        '<strong class="meal-slot-card__base-price">' + formatINR(slot.basePrice) + "</strong>";
+      const priceLabel = document.createElement("span");
+      priceLabel.className = "meal-slot-card__price-label";
+      priceLabel.textContent = "Base price";
+      const basePriceEl = document.createElement("strong");
+      basePriceEl.className = "meal-slot-card__base-price";
+      basePriceEl.textContent = formatINR(slot.basePrice);
+      priceBox.appendChild(priceLabel);
+      priceBox.appendChild(basePriceEl);
 
       head.appendChild(titleGroup);
       head.appendChild(priceBox);
@@ -681,9 +715,12 @@
       /* Per-slot customised total */
       const subRow = document.createElement("div");
       subRow.className = "slot-subtotal-row";
-      subRow.innerHTML =
-        "<span>" + slot.title + " customised total</span>" +
-        "<strong>" + formatINR(calculateSlotPrice(slotId)) + "</strong>";
+      const subLabel = document.createElement("span");
+      subLabel.textContent = slot.title + " customised total";
+      const subVal = document.createElement("strong");
+      subVal.textContent = formatINR(calculateSlotPrice(slotId));
+      subRow.appendChild(subLabel);
+      subRow.appendChild(subVal);
       panel.appendChild(subRow);
 
       card.appendChild(top);
@@ -765,14 +802,14 @@
 
     summaryTotalEl.textContent = formatINR(totals.grandTotal);
     if (planState.planType === "one-day") {
-      summaryPriceNote.textContent = "1 day · placeholder pricing";
+      summaryPriceNote.textContent = "1 day · Delivery included · server-verified";
     } else {
       summaryPriceNote.textContent =
         totals.scheduledDays +
         (totals.scheduledDays === 1 ? " day" : " days") +
         " × " +
         formatINR(totals.perDayTotal) +
-        "/day · placeholder pricing";
+        "/day · Delivery included";
     }
 
     if (mobileSummaryCount) {
@@ -785,30 +822,29 @@
   }
 
   /* ------------------------------------------------------------------------
-     PLAN HISTORY (#my-plan backed by "momsMagicTiffin")
+     PLAN HISTORY (#my-plan backed by Supabase public.tiffin_subscriptions)
      ------------------------------------------------------------------------ */
-  function renderPlanHistory(user) {
-    if (!myPlanSection || !myPlanEmpty || !myPlanList) return;
-    const isHashTarget = window.location.hash === "#my-plan";
-    const plans =
-      user && user.email && typeof getUserTiffinPlans === "function"
-        ? getUserTiffinPlans(user.email)
-        : [];
-
-    if (!user && !isHashTarget) {
-      myPlanSection.hidden = true;
-      return;
+  function formatSavedSlotSummary(s) {
+    const parts = [];
+    if (typeof s.roti_count === "number" && s.roti_type) {
+      parts.push(s.roti_count + " " + s.roti_type);
     }
-
-    myPlanSection.hidden = false;
-    if (myPlanSubtitle) {
-      myPlanSubtitle.textContent = user
-        ? "Saved tiffin plans for " + user.email
-        : "Log in to save your tiffin plan";
+    if (s.spice_level) {
+      parts.push(s.spice_level + " spice");
     }
+    if (s.salad) parts.push("Salad");
+    if (s.achar_id && s.achar_id !== "none") {
+      parts.push(s.achar_id + " achar");
+    }
+    if (Array.isArray(s.extra_ids) && s.extra_ids.length > 0) {
+      parts.push("Extras: " + s.extra_ids.join(", "));
+    }
+    return (s.title || s.slot || "Meal") + (parts.length ? " (" + parts.join(" · ") + ")" : "");
+  }
 
+  function renderPlanHistoryList(plans, user) {
     myPlanList.innerHTML = "";
-    if (plans.length === 0) {
+    if (!plans || plans.length === 0) {
       myPlanEmpty.textContent = "No active tiffin plan";
       myPlanEmpty.hidden = false;
       myPlanList.hidden = true;
@@ -817,6 +853,12 @@
 
     myPlanEmpty.hidden = true;
     myPlanList.hidden = false;
+
+    const PLAN_LABELS = {
+      "one-day": "One day",
+      weekly: "Weekly",
+      monthly: "Monthly"
+    };
 
     plans.forEach(function (plan) {
       const card = document.createElement("div");
@@ -827,43 +869,288 @@
       const dateEl = document.createElement("span");
       dateEl.className = "history-item__date";
       dateEl.textContent =
-        formatDisplayDate((plan.createdAt || "").slice(0, 10)) +
-        (plan.id ? " · " + plan.id : "");
+        (plan.plan_code ? plan.plan_code + " · " : "") +
+        formatTimestampIST(plan.created_at);
       const totalEl = document.createElement("span");
       totalEl.className = "history-item__total";
-      totalEl.textContent = formatINR(plan.total || 0);
+      totalEl.textContent = formatINR(plan.total_price || 0);
       top.appendChild(dateEl);
       top.appendChild(totalEl);
+
+      const statusRow = document.createElement("div");
+      statusRow.className = "history-item__status-row";
+      const statusKey = String(plan.status || "pending").toLowerCase();
+      const statusBadge = document.createElement("span");
+      statusBadge.className = "history-item__status history-item__status--" + statusKey;
+      statusBadge.textContent =
+        typeof MomsMagicTiffinAPI !== "undefined"
+          ? MomsMagicTiffinAPI.formatPlanStatusLabel(statusKey)
+          : statusKey;
+      const payNote = document.createElement("span");
+      payNote.className = "history-item__payment";
+      payNote.textContent = "Cash on Delivery · Delivery included";
+      statusRow.appendChild(statusBadge);
+      statusRow.appendChild(payNote);
 
       const itemsEl = document.createElement("p");
       itemsEl.className = "history-item__items";
       if (Array.isArray(plan.slots) && plan.slots.length > 0) {
-        itemsEl.textContent = plan.slots
-          .map(function (s) {
-            return s.title + (s.summary ? " (" + s.summary + ")" : "");
-          })
-          .join(" · ");
+        itemsEl.textContent = plan.slots.map(formatSavedSlotSummary).join(" · ");
       } else {
-        itemsEl.textContent = (plan.meal || "Tiffin") + " (" + (plan.subscription || "Plan") + ")";
+        itemsEl.textContent = "Daily Tiffin plan";
       }
+
+      const daysText =
+        plan.plan_type === "one-day"
+          ? "1 day"
+          : (plan.scheduled_days || 1) +
+            " days × " +
+            formatINR(plan.per_day_price || 0) +
+            "/day" +
+            (Array.isArray(plan.weekdays) && plan.weekdays.length
+              ? " (" +
+                DAY_ORDER.filter(function (d) { return plan.weekdays.includes(d); })
+                  .map(function (d) { return DAY_NAMES[d]; })
+                  .join(", ") +
+                ")"
+              : "");
 
       const metaEl = document.createElement("p");
       metaEl.className = "history-item__meta";
-      const pauseNote =
-        plan.pauseRequest && (plan.pauseRequest.from || plan.pauseRequest.to)
-          ? " · Pause request: " + (plan.pauseRequest.from || "?") + " to " + (plan.pauseRequest.to || "?")
-          : "";
       metaEl.textContent =
-        (plan.planLabel || plan.subscription || "Plan") +
+        (PLAN_LABELS[plan.plan_type] || plan.plan_type || "Plan") +
         " · Starts " +
-        (plan.startDate || "") +
-        pauseNote;
+        formatDisplayDate(plan.start_date) +
+        " · " +
+        daysText +
+        (plan.delivery_time ? " · " + plan.delivery_time : "");
+
+      const addrEl = document.createElement("p");
+      addrEl.className = "history-item__meta";
+      addrEl.textContent = "Delivery address: " + (plan.delivery_address || "");
 
       card.appendChild(top);
+      card.appendChild(statusRow);
       card.appendChild(itemsEl);
       card.appendChild(metaEl);
+      card.appendChild(addrEl);
+
+      if (plan.pause_from && plan.pause_to) {
+        const pauseNote = document.createElement("p");
+        pauseNote.className = "history-item__pause-note";
+        const pauseLbl =
+          typeof MomsMagicTiffinAPI !== "undefined"
+            ? MomsMagicTiffinAPI.formatPauseStatusLabel(plan.pause_status)
+            : plan.pause_status || "";
+        pauseNote.textContent =
+          "Pause / skip: " +
+          formatDisplayDate(plan.pause_from) +
+          " to " +
+          formatDisplayDate(plan.pause_to) +
+          (pauseLbl ? " (" + pauseLbl + ")" : "");
+        card.appendChild(pauseNote);
+      }
+
+      if (statusKey !== "cancelled" && statusKey !== "completed") {
+        const actionsRow = document.createElement("div");
+        actionsRow.className = "history-item__actions";
+
+        const pauseToggleBtn = document.createElement("button");
+        pauseToggleBtn.type = "button";
+        pauseToggleBtn.className = "order-btn order-btn--outline order-btn--sm";
+        pauseToggleBtn.textContent = plan.pause_from ? "Update Pause / Skip" : "Pause / Skip";
+
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "order-btn order-btn--outline order-btn--sm history-cancel-btn";
+        cancelBtn.textContent = "Cancel plan";
+
+        actionsRow.appendChild(pauseToggleBtn);
+        actionsRow.appendChild(cancelBtn);
+        card.appendChild(actionsRow);
+
+        const pauseForm = document.createElement("div");
+        pauseForm.className = "history-pause-form";
+        pauseForm.hidden = true;
+
+        const grid = document.createElement("div");
+        grid.className = "history-pause-form__grid";
+
+        const fromWrap = document.createElement("div");
+        const fromLabel = document.createElement("label");
+        fromLabel.className = "pause-sublabel";
+        fromLabel.textContent = "Pause from";
+        const fromInput = document.createElement("input");
+        fromInput.type = "date";
+        fromInput.className = "tiffin-input";
+        fromInput.min = getTodayIST();
+        fromInput.value = plan.pause_from || "";
+        fromWrap.appendChild(fromLabel);
+        fromWrap.appendChild(fromInput);
+
+        const toWrap = document.createElement("div");
+        const toLabel = document.createElement("label");
+        toLabel.className = "pause-sublabel";
+        toLabel.textContent = "Pause to";
+        const toInput = document.createElement("input");
+        toInput.type = "date";
+        toInput.className = "tiffin-input";
+        toInput.min = getTodayIST();
+        toInput.value = plan.pause_to || "";
+        toWrap.appendChild(toLabel);
+        toWrap.appendChild(toInput);
+
+        grid.appendChild(fromWrap);
+        grid.appendChild(toWrap);
+
+        const cutoffHint = document.createElement("p");
+        cutoffHint.className = "summary-hint";
+        cutoffHint.textContent = "Requests must be submitted before 9:00 PM (IST) the day before delivery.";
+
+        const pauseErr = document.createElement("p");
+        pauseErr.className = "tiffin-inline-error";
+        pauseErr.setAttribute("role", "alert");
+
+        const btnRow = document.createElement("div");
+        btnRow.className = "history-pause-form__buttons";
+        const submitPauseBtn = document.createElement("button");
+        submitPauseBtn.type = "button";
+        submitPauseBtn.className = "order-btn order-btn--primary order-btn--sm";
+        submitPauseBtn.textContent = "Save pause request";
+        const closePauseBtn = document.createElement("button");
+        closePauseBtn.type = "button";
+        closePauseBtn.className = "order-btn order-btn--outline order-btn--sm";
+        closePauseBtn.textContent = "Close";
+        btnRow.appendChild(submitPauseBtn);
+        btnRow.appendChild(closePauseBtn);
+
+        pauseForm.appendChild(grid);
+        pauseForm.appendChild(cutoffHint);
+        pauseForm.appendChild(pauseErr);
+        pauseForm.appendChild(btnRow);
+        card.appendChild(pauseForm);
+
+        pauseToggleBtn.addEventListener("click", function () {
+          pauseErr.textContent = "";
+          pauseForm.hidden = !pauseForm.hidden;
+        });
+
+        closePauseBtn.addEventListener("click", function () {
+          pauseForm.hidden = true;
+          pauseErr.textContent = "";
+        });
+
+        submitPauseBtn.addEventListener("click", async function () {
+          pauseErr.textContent = "";
+          const pFrom = fromInput.value;
+          const pTo = toInput.value;
+          if (!pFrom || !pTo) {
+            pauseErr.textContent = "Please select both pause start and end dates.";
+            return;
+          }
+          if (pTo < pFrom) {
+            pauseErr.textContent = "Pause end date cannot be before start date.";
+            return;
+          }
+          if (typeof MomsMagicDelivery !== "undefined" && !MomsMagicDelivery.canPauseTiffinDate(pFrom)) {
+            pauseErr.textContent = "Cutoff passed for this delivery.";
+            return;
+          }
+          submitPauseBtn.disabled = true;
+          submitPauseBtn.textContent = "Saving...";
+          try {
+            await MomsMagicTiffinAPI.requestPause(plan.id, pFrom, pTo);
+            showToast("Pause request saved!");
+            await renderPlanHistory(user);
+          } catch (err) {
+            pauseErr.textContent = (err && err.message) || "Could not save pause request.";
+            submitPauseBtn.disabled = false;
+            submitPauseBtn.textContent = "Save pause request";
+          }
+        });
+
+        cancelBtn.addEventListener("click", async function () {
+          const codeLabel = plan.plan_code || "this tiffin plan";
+          if (!window.confirm("Cancel " + codeLabel + "?")) return;
+          cancelBtn.disabled = true;
+          cancelBtn.textContent = "Cancelling...";
+          try {
+            await MomsMagicTiffinAPI.cancelTiffinPlan(plan.id);
+            showToast("Tiffin plan cancelled.");
+            await renderPlanHistory(user);
+          } catch (err) {
+            showToast((err && err.message) || "Could not cancel plan.");
+            cancelBtn.disabled = false;
+            cancelBtn.textContent = "Cancel plan";
+          }
+        });
+      }
+
       myPlanList.appendChild(card);
     });
+  }
+
+  async function renderPlanHistory(user) {
+    if (!myPlanSection || !myPlanEmpty || !myPlanList) return;
+    const isHashTarget = window.location.hash === "#my-plan";
+
+    if (!user && !isHashTarget) {
+      myPlanSection.hidden = true;
+      return;
+    }
+
+    myPlanSection.hidden = false;
+    if (!user) {
+      if (myPlanSubtitle) {
+        myPlanSubtitle.textContent = "Log in to view, pause/skip, or cancel your Daily Tiffin plans";
+      }
+      myPlanList.hidden = true;
+      myPlanList.innerHTML = "";
+      myPlanEmpty.textContent = "Log in to see your saved tiffin plans.";
+      myPlanEmpty.hidden = false;
+      return;
+    }
+
+    if (myPlanSubtitle) {
+      myPlanSubtitle.textContent = "Saved Daily Tiffin plans for " + (user.email || "your account");
+    }
+
+    if (typeof MomsMagicTiffinAPI === "undefined") {
+      myPlanList.hidden = true;
+      myPlanEmpty.textContent = "Tiffin plan history is not configured yet.";
+      myPlanEmpty.hidden = false;
+      return;
+    }
+
+    myPlanEmpty.hidden = true;
+    myPlanList.hidden = false;
+    if (typeof MomsMagicMenuAPI !== "undefined") {
+      MomsMagicMenuAPI.renderStatusCard(myPlanList, {
+        state: "loading",
+        title: "Loading your tiffin plans..."
+      });
+    } else {
+      myPlanList.textContent = "Loading your tiffin plans...";
+    }
+
+    try {
+      const plans = await MomsMagicTiffinAPI.listMyTiffinPlans();
+      renderPlanHistoryList(plans, user);
+    } catch (err) {
+      const msg = (err && err.message) || "Could not load your tiffin plans. Please try again.";
+      if (typeof MomsMagicMenuAPI !== "undefined") {
+        MomsMagicMenuAPI.renderStatusCard(myPlanList, {
+          state: "error",
+          title: "Could not load My Tiffin Plan",
+          message: msg,
+          onRetry: function () { renderPlanHistory(user); }
+        });
+      } else {
+        myPlanList.hidden = true;
+        myPlanEmpty.textContent = msg;
+        myPlanEmpty.hidden = false;
+      }
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -1005,19 +1292,13 @@
     });
   }
 
-  if (demoAckCheckbox) {
-    demoAckCheckbox.addEventListener("change", function () {
-      demoErrorEl.textContent = "";
-    });
-  }
-
-  confirmBtn.addEventListener("click", function () {
+  confirmBtn.addEventListener("click", async function () {
     slotsErrorEl.textContent = "";
     dateErrorEl.textContent = "";
     daysErrorEl.textContent = "";
     addressErrorEl.textContent = "";
     pauseErrorEl.textContent = "";
-    demoErrorEl.textContent = "";
+    if (submitErrorEl) submitErrorEl.textContent = "";
 
     let valid = true;
     const totals = getTotals();
@@ -1027,8 +1308,9 @@
       valid = false;
     }
 
-    if (!planState.startDate || planState.startDate < todayISO) {
-      dateErrorEl.textContent = "Start date cannot be in the past.";
+    const currentTodayIST = getTodayIST();
+    if (!planState.startDate || planState.startDate < currentTodayIST) {
+      dateErrorEl.textContent = "Start date cannot be in the past (India time).";
       valid = false;
     }
 
@@ -1043,97 +1325,106 @@
       valid = false;
     }
 
-    if (planState.pauseFrom && planState.pauseTo && planState.pauseTo < planState.pauseFrom) {
+    if ((planState.pauseFrom && !planState.pauseTo) || (!planState.pauseFrom && planState.pauseTo)) {
+      pauseErrorEl.textContent = "Please choose both pause start and end dates.";
+      valid = false;
+    } else if (planState.pauseFrom && planState.pauseTo && planState.pauseTo < planState.pauseFrom) {
       pauseErrorEl.textContent = "Pause end date cannot be before start date.";
       valid = false;
     } else if (
-      (planState.pauseFrom || planState.pauseTo) &&
-      typeof MomsMagicDelivery !== "undefined"
+      planState.pauseFrom &&
+      typeof MomsMagicDelivery !== "undefined" &&
+      !MomsMagicDelivery.canPauseTiffinDate(planState.pauseFrom)
     ) {
-      const checkDate = planState.pauseFrom || planState.pauseTo;
-      if (!MomsMagicDelivery.canPauseTiffinDate(checkDate)) {
-        pauseErrorEl.textContent = "Cutoff passed for this delivery.";
-        valid = false;
-      }
-    }
-
-    if (!demoAckCheckbox || !demoAckCheckbox.checked) {
-      demoErrorEl.textContent = "Please confirm you understand this is a frontend demo.";
+      pauseErrorEl.textContent = "Cutoff passed for this delivery.";
       valid = false;
     }
 
     if (!valid) return;
 
-    const currentUser = loadUser();
-    const planLabelObj = tiffinOptions.planTypes.find(function (p) { return p.id === planState.planType; });
-    const pauseRequest =
-      planState.pauseFrom || planState.pauseTo
-        ? { from: planState.pauseFrom || "", to: planState.pauseTo || "" }
-        : null;
-
-    const record = {
-      id: "MMT-" + Date.now().toString().slice(-6),
-      menuDate: todaysMenu.date,
-      planType: planState.planType,
-      planLabel: planLabelObj ? planLabelObj.label : planState.planType,
-      startDate: planState.startDate,
-      selectedDays:
-        planState.planType === "one-day"
-          ? []
-          : DAY_ORDER.filter(function (d) { return planState.selectedDays.has(d); }).map(function (d) { return DAY_NAMES[d]; }),
-      scheduledDays: totals.scheduledDays,
-      deliveryTime: planState.deliveryTime,
-      address: addressVal,
-      pauseRequest: pauseRequest,
-      slots: totals.activeSlotIds.map(function (id) {
-        const slot = todaysMenu.slots[id];
-        return {
-          id: id,
-          title: slot.title,
-          basePrice: slot.basePrice,
-          totalPrice: calculateSlotPrice(id),
-          customisation: Object.assign({}, slotCustom[id], { extras: slotCustom[id].extras.slice() }),
-          summary: buildSlotSummaryText(id)
-        };
-      }),
-      total: totals.grandTotal,
-      createdAt: new Date().toISOString()
-    };
-
-    if (currentUser && currentUser.email && typeof saveUserTiffinPlan === "function") {
-      saveUserTiffinPlan(currentUser.email, record);
-      renderPlanHistory(currentUser);
-    } else {
-      // Guest fallback stored locally under "momsMagicTiffin" without overwriting logged-in accounts
-      try {
-        const raw = localStorage.getItem(TIFFIN_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        const map = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-        if (!Array.isArray(map.guest)) map.guest = [];
-        map.guest.unshift(record);
-        localStorage.setItem(TIFFIN_KEY, JSON.stringify(map));
-      } catch {
-        // Ignore storage quota errors
+    if (typeof MomsMagicTiffinAPI === "undefined") {
+      if (submitErrorEl) {
+        submitErrorEl.textContent = "Tiffin subscription service is not configured yet.";
       }
+      return;
     }
 
-    const slotNames = record.slots.map(function (s) { return s.title; }).join(", ");
-    confirmationText.textContent =
-      record.id +
-      " — " +
-      slotNames +
-      " (" +
-      record.planLabel +
-      ", " +
-      totals.scheduledDays +
-      (totals.scheduledDays === 1 ? " day" : " days") +
-      ") starting " +
-      record.startDate +
-      " · Total: " +
-      formatINR(record.total) +
-      ".";
-    confirmationBox.hidden = false;
-    showToast("Tiffin plan confirmed!");
+    const currentUser = loadUser();
+    const planLabelObj = tiffinOptions.planTypes.find(function (p) { return p.id === planState.planType; });
+    const selectedWeekdayNums =
+      planState.planType === "one-day"
+        ? [1, 2, 3, 4, 5, 6]
+        : DAY_ORDER.filter(function (d) { return planState.selectedDays.has(d); });
+
+    const btnLabelSpan = confirmBtn.querySelector("span");
+    confirmBtn.disabled = true;
+    if (btnLabelSpan) btnLabelSpan.textContent = "Saving plan...";
+
+    try {
+      const serverPlan = await MomsMagicTiffinAPI.createTiffinSubscription({
+        idempotencyKey: currentIdempotencyKey,
+        customerName: currentUser && currentUser.name ? currentUser.name : "",
+        customerEmail: currentUser && currentUser.email ? currentUser.email : "",
+        deliveryAddress: addressVal,
+        deliveryTime: planState.deliveryTime,
+        menuDate: todaysMenu.isoDate || currentTodayIST,
+        planType: planState.planType,
+        startDate: planState.startDate,
+        weekdays: selectedWeekdayNums,
+        pauseFrom: planState.pauseFrom || "",
+        pauseTo: planState.pauseTo || "",
+        slots: totals.activeSlotIds.map(function (id) {
+          const st = slotCustom[id];
+          return {
+            slot: id,
+            rotiType: st.rotiType,
+            rotiCount: st.rotiCount,
+            spiceLevel: st.spice,
+            salad: st.salad,
+            acharId: st.achar,
+            extraIds: st.extras.slice()
+          };
+        })
+      });
+
+      resetIdempotencyKey();
+      const slotNames = totals.activeSlotIds
+        .map(function (id) { return todaysMenu.slots[id] ? todaysMenu.slots[id].title : id; })
+        .join(", ");
+      const serverDays = Number(serverPlan.scheduled_days) || totals.scheduledDays;
+      const serverTotal = Number(serverPlan.total_price) || 0;
+      const serverCode = serverPlan.plan_code || "";
+
+      confirmationText.textContent =
+        (serverCode ? serverCode + " — " : "") +
+        slotNames +
+        " (" +
+        (planLabelObj ? planLabelObj.label : planState.planType) +
+        ", " +
+        serverDays +
+        (serverDays === 1 ? " day" : " days") +
+        ") starting " +
+        planState.startDate +
+        " · Total: " +
+        formatINR(serverTotal) +
+        " · Status: " +
+        MomsMagicTiffinAPI.formatPlanStatusLabel(serverPlan.status) +
+        ".";
+      confirmationBox.hidden = false;
+      showToast("Tiffin plan saved!");
+
+      if (currentUser) {
+        await renderPlanHistory(currentUser);
+      }
+    } catch (err) {
+      if (submitErrorEl) {
+        submitErrorEl.textContent =
+          (err && err.message) || "Could not save your tiffin plan. Please try again.";
+      }
+    } finally {
+      confirmBtn.disabled = false;
+      if (btnLabelSpan) btnLabelSpan.textContent = "Confirm Subscription";
+    }
   });
 
   document.addEventListener("keydown", function (event) {

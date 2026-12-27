@@ -236,21 +236,20 @@
             <div class="summary-total">
               <div>
                 <span class="summary-total__label">Total Price</span>
-                <span class="summary-total__note" id="summary-price-note">Placeholder pricing</span>
+                <span class="summary-total__note" id="summary-price-note">Server-verified · Delivery included</span>
               </div>
               <strong class="summary-total__value" id="summary-total">₹0</strong>
             </div>
 
-            <!-- Demo Acknowledgement Checkbox -->
-            <label class="demo-ack-check" for="demo-ack">
-              <input type="checkbox" id="demo-ack" />
-              <span>I understand this is a frontend demo and no payment is processed.</span>
-            </label>
-            <p class="tiffin-inline-error" id="demo-error" role="alert"></p>
+            <!-- Payment Note (v1: Cash on Delivery) -->
+            <p class="tiffin-cod-note">
+              <strong>Cash on Delivery</strong> &mdash; pay when your tiffin arrives. Delivery is included in Lucknow, and totals are verified on our server.
+            </p>
+            <p class="tiffin-inline-error" id="submit-error" role="alert"></p>
 
             <!-- Guest State Notice -->
             <p class="guest-notice" id="guest-tiffin-notice" style="margin: 0.75rem 0;" hidden>
-              <a href="login.html">Log in</a> to save your tiffin plan, or continue as guest.
+              <a href="login.html?next=tiffin.html">Log in</a> to save and manage your tiffin plan in My Tiffin Plan, or continue as guest.
             </p>
 
             <button type="button" class="order-btn order-btn--primary order-btn--full summary-cta" id="confirm-btn">
@@ -264,7 +263,7 @@
             <div class="summary-confirmation" id="subscription-confirmation" hidden role="status" aria-live="polite">
               <strong class="summary-confirmation__title">Plan Confirmed!</strong>
               <p class="summary-confirmation__text" id="subscription-confirmation-text"></p>
-              <p class="summary-confirmation__note">Frontend demo only — no payment was processed.</p>
+              <p class="summary-confirmation__note">Cash on Delivery &mdash; final plan total verified on our server.</p>
             </div>
           </div>
         </aside>
@@ -273,16 +272,16 @@
     </div>
 
     <!-- =================================================================
-         MY TIFFIN PLAN HISTORY (backed by localStorage "momsMagicTiffin")
+         MY TIFFIN PLAN HISTORY (backed by Supabase tiffin_subscriptions)
          ================================================================= -->
     <section class="history-section" id="my-plan" aria-labelledby="my-plan-heading" hidden>
       <div class="order-container">
         <div class="history-card">
           <div class="history-card__header">
             <h2 class="history-card__title" id="my-plan-heading">My Tiffin Plan</h2>
-            <p class="history-card__subtitle" id="my-plan-subtitle">Your saved demo tiffin plans</p>
+            <p class="history-card__subtitle" id="my-plan-subtitle">View, pause/skip, or cancel your saved Daily Tiffin plans</p>
           </div>
-          <p class="history-empty" id="my-plan-empty">No active tiffin plan</p>
+          <p class="history-empty" id="my-plan-empty" hidden>No active tiffin plan</p>
           <div class="history-list" id="my-plan-list" hidden></div>
         </div>
       </div>
@@ -336,6 +335,7 @@
   <script src="assets/js/auth.js"></script>
   <script src="assets/data/delivery.js"></script>
   <script src="assets/js/menu-api.js"></script>
+  <script src="assets/js/tiffin-api.js"></script>
   <script src="assets/data/images.js"></script>
   <script src="assets/js/images.js"></script>
   <script src="assets/data/todays-menu.js"></script>
