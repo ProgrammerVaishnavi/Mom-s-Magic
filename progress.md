@@ -90,7 +90,7 @@ Mom's Magic/
         ├── placeholder-momos.svg        # Legacy SVG placeholder (unused)
         ├── placeholder-rajma-chawal.svg # Legacy SVG placeholder (unused)
         ├── categories/                  # 7 local category photos (breakfast, brunch, lunch, salads, fresh-fruits, evening-snacks, dinner .jpg)
-        ├── dishes/                      # 29 local dish photos (.jpg); 8 newer dishes have no local file yet
+        ├── dishes/                      # 37 local compressed dish photos (.jpg — all 37 dishes mapped & verified)
         ├── why/                         # 4 editorial photos (made-with-love, homemade-taste, comfort-of-home, our-story .jpg)
         ├── data/
         │   ├── dishes.js                # 37 placeholder dishes, CUISINE_OPTIONS, MEAL_STYLE_OPTIONS, CATEGORIES, THALI_OPTIONS
@@ -115,7 +115,7 @@ All routes are static `.html` files inside `landing-page/`:
 |---|---|---|
 | `index.html` | Hero with looping video + overlay nav (no Explore Menu link), `#meals` pillars + 3 signature dish cards, `#tiffin-pass` plan spotlight, `#offerings` 4-card grid, footer with Info/Privacy/Terms/Help modals, **Share Mom's Magic** modal, and **Contact & Reviews** modal (Web3Forms) | Done (frontend demo) |
 | `order.html` | Sticky navbar (logo -> `index.html`, Home -> `order.html`, location/search, Explore Menu, Daily Tiffin, Auth/Profile, Cart), greeting when logged in, 7 category circles, filter bar (`Pure Veg`, `Non-Veg`, `Available now only`, `Budget`, multi-select `Meal Type`, `Clear all`), 37-dish grid, Thali Customiser modal, Why Mom's Magic, Our Story, `#my-orders` history, two-step Cart drawer (`My Cart` + tip -> `Select delivery address` / guest checkout), `+91` quick-login modal | Done (frontend demo; no backend/payments) |
-| `explore.html` | Sticky navbar, heading, horizontal category tabs, `Chef's Picks` strip (hidden when filtering/searching), left filter sidebar (collapsible on mobile: `Pure Veg`, `Non-Veg`, `Available now only`, `Budget`, multi-select `Meal Type`, `Sort`), 3-col/2-col/1-col dish grid, Thali Customiser modal, synced Cart drawer, Daily Tiffin CTA banner | Done (frontend demo; 8 dishes use beige letter fallbacks) |
+| `explore.html` | Sticky navbar, heading, horizontal category tabs, `Chef's Picks` strip (hidden when filtering/searching), left filter sidebar (collapsible on mobile: `Pure Veg`, `Non-Veg`, `Available now only`, `Budget`, multi-select `Meal Type`, `Sort`), 3-col/2-col/1-col dish grid, Thali Customiser modal, synced Cart drawer, Daily Tiffin CTA banner | Done (frontend demo; 37/37 dishes have local photos) |
 | `tiffin.html` | "Today's Meal" header + menu date, 4 checkbox slot tabs (`Breakfast`, `Brunch`, `Lunch`, `Dinner`), per-slot meal card with independent customisation (roti type/count, spice level, salad, achar, extras, reset), sticky desktop / bottom-sheet mobile summary panel (plan type, start date, Mon–Sun checkboxes, address, delivery slot, pause/skip date range, demo checkbox, confirmation), `#my-plan` history | Done (frontend demo; no backend/payments) |
 | `login.html` | Email/password login form, Google Sign-In button, link to Signup, shared landing footer | Done (frontend demo — no credential verification) |
 | `signup.html` | Full name, email, phone, password & confirm password signup form, Google Sign-In button, link to Login, shared landing footer | Done (frontend demo — no user creation/hashing) |
@@ -255,7 +255,7 @@ All data files explicitly carry placeholder comments:
   - `WEB3FORMS_ACCESS_KEY` is hardcoded in `index.html` (standard for Web3Forms static sites, though domain restrictions should be configured in Web3Forms dashboard).
   - `PEXELS_API_KEY` would be exposed client-side if pasted directly into `assets/js/images.js` — proxy through a backend in production.
 - **Incomplete / minor issues:**
-  - No live Pexels key configured (`PEXELS_API_KEY` is placeholder); 8 newer dishes (`sattu-paratha`, `thepla`, `dhokla`, `misal-pav`, `chole-bhature`, `aloo-posto-rice`, `ker-sangri`, `mishti-doi`) have no local `.jpg` files and show warm beige first-letter fallbacks.
+  - No live Pexels key configured (`PEXELS_API_KEY` is placeholder); all **37/37** dishes now have compressed local `.jpg` files in `assets/dishes/`.
   - `chicken-momos.jpg` and 34 other large category/dish JPGs were compressed in Phase 1 (`30.03 MB -> 5.54 MB`, saving `24.50 MB`). `fish-curry-rice.jpg` and `chicken-momos.jpg` are still Wikimedia Commons photos visually distinct from the warm editorial set.
   - `landing-page/cover_video.mp4` duplicates `landing-page/assets/cover_video.mp4`, and legacy files (`landingpage.zip`, `assets/data/fallbacks.js`, `assets/*.jpg`, `assets/placeholder-*.svg`, plus root screenshots `daily_tiffin.png`, `explor.png`, `oder_now.png`) remain on disk awaiting user deletion approval.
   - Google Sign-In logs `[GSI_LOGGER]: The given origin is not allowed` on `localhost` ports until Authorized JavaScript origins are added in Google Cloud Console.
@@ -286,7 +286,7 @@ All data files explicitly carry placeholder comments:
 ### Partly done
 - [~] **Phase 1 cleanup:** Unused/duplicate files listed for user approval (not deleted yet); Instagram URL & support email confirmation pending; minor `order.html` `58.4px` horizontal wheel shift in headless browser noted for real-device check
 - [~] **Phase 2 database:** SQL migrations, RPCs, seed data, and setup guide are written and audited locally — user needs to create the free Supabase project and run the 3 SQL files in SQL Editor
-- [~] Dish photography: 29/37 dishes have compressed local `.jpg` files; 8 newer dishes use beige first-letter fallbacks; Pexels key not yet added; 2 non-veg images are Wikimedia fallbacks
+- [x] Dish photography: All **37/37** dishes have compressed local `.jpg` files (`1200×800`, exact case-matched in `assets/data/images.js`); verified on `order.html` and `explore.html` with 0 fallback letters and 0 broken images *(optional later: swap/refresh the 2 Wikimedia non-veg photos or enable Render Pexels proxy)*
 - [~] Authentication: UI and Google Sign-In script wired, but demo-only (client-side JWT decode, no backend verification or password check)
 - [~] Web3Forms contact form: client code & validation verified; live email delivery awaits user end-to-end test
 
