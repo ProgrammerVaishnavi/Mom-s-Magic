@@ -57,7 +57,9 @@ Mom's Magic/
 │   ├── seed.sql                         # Idempotent sample seed data (37 dishes, 30 addons, 4 tiffin slots; is_sample_data = true)
 │   └── migrations/
 │       ├── 001_initial_schema.sql       # 8 tables (profiles, addresses, dishes, addons, daily_tiffin_menus, orders, order_items, tiffin_subscriptions) + RLS + triggers
-│       └── 002_rpc_functions.sql        # Server-side RPCs: place_order, create_tiffin_subscription, request_tiffin_pause, cancel_tiffin_subscription (Asia/Kolkata time, idempotency, server pricing)
+│       ├── 002_rpc_functions.sql        # Server-side RPCs: place_order, create_tiffin_subscription, request_tiffin_pause, cancel_tiffin_subscription (Asia/Kolkata time, idempotency, server pricing)
+│       ├── 003_grants.sql               # Public read & authenticated grants for live Supabase tables
+│       └── 004_delivery_and_cancellation.sql # Server-side Lucknow ₹30 / free ≥₹199 delivery fee, 10-min cancel_order RPC, 9 PM IST tiffin pause cutoff (NOT YET RUN on live Supabase)
 ├── client_secret_*.json                 # PRIVATE Google OAuth credential JSON (DO NOT deploy or commit; ignored by .gitignore)
 ├── daily_tiffin.png                     # Design reference screenshot (unused by app)
 ├── explor.png                           # Design reference screenshot (unused by app)
@@ -67,7 +69,8 @@ Mom's Magic/
     ├── order.html                       # Full food ordering UI (categories, Veg/Non-Veg + Meal Type filters, dish grid, customiser, Blinkit-style cart & address drawer, quick-login modal, My Orders history)
     ├── explore.html                     # Full menu explorer with category pills, sidebar filters, Chef's Picks strip, customiser, cart drawer
     ├── tiffin.html                      # "Today's Meal" daily tiffin builder (4 slot tabs, per-slot customisation, summary panel, My Tiffin Plan history)
-    ├── login.html                       # Email/password login + Google Sign-In demo page
+    ├── policy.html                      # Delivery & Cancellation Policy page (Lucknow area, ₹30 / free ≥₹199, 10-min cancel, 9 PM IST tiffin cutoff)
+    ├── login.html                       # Email/password login + Google Sign-In page
     ├── signup.html                      # Account signup + Google Sign-In demo page
     ├── style.css                        # Global tokens, landing page, auth pages, shared profile dropdown, Contact/Reviews/Share modals
     ├── order.css                        # Ordering page, filters, meal-type dropdown, dish cards, cart drawer, address flow, quick-login modal, footer
@@ -93,6 +96,7 @@ Mom's Magic/
         ├── dishes/                      # 37 local compressed dish photos (.jpg — all 37 dishes mapped & verified)
         ├── why/                         # 4 editorial photos (made-with-love, homemade-taste, comfort-of-home, our-story .jpg)
         ├── data/
+        │   ├── delivery.js              # Placeholder Lucknow delivery fee, service area, 10-min cancel, and 9 PM IST tiffin cutoff rules
         │   ├── dishes.js                # 37 placeholder dishes, CUISINE_OPTIONS, MEAL_STYLE_OPTIONS, CATEGORIES, THALI_OPTIONS
         │   ├── todays-menu.js           # Placeholder Daily Tiffin menu (date, partner label, 4 meal slots, delivery slot labels)
         │   ├── tiffin-options.js        # Placeholder tiffin customisation options & extra pricing
@@ -100,7 +104,9 @@ Mom's Magic/
         │   └── fallbacks.js             # Legacy SVG fallback generator (no longer loaded by order.html)
         └── js/
             ├── api-config.js            # Runtime API_BASE_URL config for Vercel frontend -> Render backend (no secrets)
-            ├── auth.js                  # Shared frontend-only auth, navbar profile widget/dropdown, per-email localStorage history helpers
+            ├── auth.js                  # Shared Supabase Auth client, navbar profile widget/dropdown, session helpers
+            ├── menu-api.js              # Shared Supabase menu & daily tiffin loader
+            ├── orders-api.js            # Supabase addresses CRUD, place_order RPC, listMyOrders, and cancelOrder RPC
             ├── images.js                # Pexels API getPhoto() helper (localStorage cache "momsMagicImages"), IMAGE_QUERIES map, applyPhotoWithFallback()
             └── meal-filter.js           # Shared multi-select Meal Type dropdown & URL query-string filter sync helper
 ```
@@ -117,6 +123,7 @@ All routes are static `.html` files inside `landing-page/`:
 | `order.html` | Sticky navbar (logo -> `index.html`, Home -> `order.html`, location/search, Explore Menu, Daily Tiffin, Auth/Profile, Cart), greeting when logged in, 7 category circles, filter bar (`Pure Veg`, `Non-Veg`, `Available now only`, `Budget`, multi-select `Meal Type`, `Clear all`), 37-dish grid, Thali Customiser modal, Why Mom's Magic, Our Story, `#my-orders` history, two-step Cart drawer (`My Cart` + tip -> `Select delivery address` / guest checkout), `+91` quick-login modal | Done (frontend demo; no backend/payments) |
 | `explore.html` | Sticky navbar, heading, horizontal category tabs, `Chef's Picks` strip (hidden when filtering/searching), left filter sidebar (collapsible on mobile: `Pure Veg`, `Non-Veg`, `Available now only`, `Budget`, multi-select `Meal Type`, `Sort`), 3-col/2-col/1-col dish grid, Thali Customiser modal, synced Cart drawer, Daily Tiffin CTA banner | Done (frontend demo; 37/37 dishes have local photos) |
 | `tiffin.html` | "Today's Meal" header + menu date, 4 checkbox slot tabs (`Breakfast`, `Brunch`, `Lunch`, `Dinner`), per-slot meal card with independent customisation (roti type/count, spice level, salad, achar, extras, reset), sticky desktop / bottom-sheet mobile summary panel (plan type, start date, Mon–Sun checkboxes, address, delivery slot, pause/skip date range, demo checkbox, confirmation), `#my-plan` history | Done (frontend demo; no backend/payments) |
+| `policy.html` | Delivery & Cancellation Policy page linked in every footer (Lucknow service area, `₹30` fee under `₹199` / free `>= ₹199`, tiffin delivery included, 10-min cancel window, 9:00 PM IST pause/skip cutoff, `"Final policy to be confirmed before launch."`) | Done (placeholder rules pending launch confirmation) |
 | `login.html` | Email/password login form, Google Sign-In button, link to Signup, shared landing footer | Done (frontend demo — no credential verification) |
 | `signup.html` | Full name, email, phone, password & confirm password signup form, Google Sign-In button, link to Login, shared landing footer | Done (frontend demo — no user creation/hashing) |
 
@@ -298,6 +305,8 @@ All data files explicitly carry placeholder comments:
 - [x] **Phase 4 (Menu from Supabase):** Verified **live** against Supabase (`dishes`: 37 rows, `addons`: 30 rows, `daily_tiffin_menus`: 4 rows for `2026-12-27`, clean empty state on `2026-12-28` until today's menu is published)
 - [x] **Phase 5 (Orders & addresses — Cash on Delivery):** Added `landing-page/assets/js/orders-api.js` (Supabase `public.addresses` CRUD + server-side `place_order` RPC with `idempotency_key` double-click protection + `listMyOrders()`). Wired structured `customisations` in `order.js` & `explore.js` cart items, added Order ID (`order_code`) + status badges in **My Orders**, replaced `"demo"` / `"payment not connected"` wording in `order.html`, `explore.html`, `order.js`, `explore.js` with accurate **Cash on Delivery** text. Verified live `place_order` rejects empty cart (`HTTP 400`), live `order.html`/`explore.html` load all 37 dishes & filters cleanly, and `375px` mobile `#my-orders` has 0 overflow & 0 console errors.
 - [~] **Phase 5 live order write test:** Server-side `place_order` rejection (`empty cart -> HTTP 400`) verified live; placing a real authenticated order & saving an address awaits user testing with a real logged-in customer account + owner confirming delivery fee, service area, and cancellation rule
+- [x] **Delivery, service area, cancellation & policy rules (placeholder):** Added `assets/data/delivery.js` (Lucknow, `₹30` under `₹199`, free `>= ₹199`, tiffin delivery included, 10-min order cancel window, 9:00 PM IST day-before tiffin pause cutoff), updated cart drawer & checkout summary (`order.html`/`order.js`, `explore.html`/`explore.js`), Lucknow location note (`order`, `explore`, `tiffin`), 10-min `Cancel order` button in **My Orders**, 9 PM IST cutoff check in `tiffin.js`, `policy.html` linked from all 7 footers, `orders-api.js` `cancelOrder()`, and `supabase/migrations/004_delivery_and_cancellation.sql`. Verified with 20/20 Node unit tests + live browser checks.
+- [ ] Run `supabase/migrations/004_delivery_and_cancellation.sql` in **Supabase SQL Editor** so server-side RPCs enforce the Lucknow fee, 10-min `cancel_order`, and 9 PM IST `request_tiffin_pause`.
 - [ ] Phase 6: Save tiffin plans in Supabase with India time, pause/skip & cancel
 - [ ] Phase 7: Build RLS-protected `admin.html`
 - [ ] Phase 8: End-to-end testing & two-customer RLS security audit

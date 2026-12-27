@@ -38,7 +38,10 @@
             class="order-nav__input"
             placeholder="Enter your hostel or area"
             aria-label="Enter your hostel or area"
+            aria-describedby="explore-area-note"
           />
+          <!-- Add specific approved Lucknow neighbourhoods here once confirmed -->
+          <p id="explore-area-note" style="font-size: 0.7rem; color: var(--order-text-muted); margin-top: 0.25rem; line-height: 1.25;">Currently delivering only in Lucknow.</p>
         </div>
 
         <!-- Mobile Right Controls: Cart + Hamburger -->
@@ -322,6 +325,7 @@
           <li><a href="order.html">Home</a></li>
           <li><a class="explore-footer__link--active" href="explore.html" aria-current="page">Explore Menu</a></li>
           <li><a href="tiffin.html">Daily Tiffin</a></li>
+          <li><a href="policy.html">Delivery &amp; Cancellation</a></li>
           <li><a href="order.html#story">Our Story</a></li>
           <li><a href="login.html">Login</a></li>
           <li><a href="signup.html">Sign Up</a></li>
@@ -488,6 +492,14 @@
           <p class="order-error" id="checkout-address-error" role="alert"></p>
         </div>
 
+        <div class="cart-card" id="checkout-summary-box" style="margin: 0.5rem 0; padding: 0.8rem 0.9rem;">
+          <div class="cart-bill__row"><span>Items total</span><span id="checkout-items-total">₹0</span></div>
+          <div class="cart-bill__row"><span id="checkout-delivery-label">Delivery fee: ₹30</span><span id="checkout-delivery-value">₹30</span></div>
+          <div class="cart-bill__divider" aria-hidden="true"></div>
+          <div class="cart-bill__row cart-bill__row--total"><span>Total payable</span><strong id="checkout-grand-total">₹0</strong></div>
+          <p style="font-size: 0.74rem; color: var(--order-text-muted); margin-top: 0.35rem;">Free delivery on orders of ₹199 or more.</p>
+        </div>
+
         <button type="submit" class="order-btn order-btn--primary order-btn--full" id="checkout-submit-btn">
           Place Order (Cash on Delivery)
         </button>
@@ -529,6 +541,7 @@
   <script src="assets/js/api-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/auth.js"></script>
+  <script src="assets/data/delivery.js"></script>
   <script src="assets/js/menu-api.js"></script>
   <script src="assets/js/orders-api.js"></script>
   <script src="assets/data/dishes.js"></script>

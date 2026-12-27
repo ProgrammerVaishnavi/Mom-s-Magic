@@ -38,7 +38,10 @@
             class="order-nav__input"
             placeholder="Enter your hostel or area"
             aria-label="Enter your hostel or area"
+            aria-describedby="tiffin-area-note"
           />
+          <!-- Add specific approved Lucknow neighbourhoods here once confirmed -->
+          <p id="tiffin-area-note" style="font-size: 0.7rem; color: var(--order-text-muted); margin-top: 0.25rem; line-height: 1.25;">Currently delivering only in Lucknow.</p>
         </div>
 
         <!-- Mobile Menu Toggle -->
@@ -223,7 +226,7 @@
                   <input type="date" id="pause-to" class="tiffin-input" />
                 </div>
               </div>
-              <p class="summary-hint">Pausing is available where our kitchen supports it. Your request will be confirmed.</p>
+              <p class="summary-hint">Pause or skip requests must be made before 9:00 PM (IST) the day before delivery.</p>
               <p class="tiffin-inline-error" id="pause-error" role="alert"></p>
             </div>
 
@@ -316,6 +319,7 @@
           <li><a href="explore.html">Explore Menu</a></li>
           <li><a class="tiffin-footer__link--active" href="tiffin.html" aria-current="page">Daily Tiffin</a></li>
           <li><a href="order.html#story">Our Story</a></li>
+          <li><a href="policy.html">Delivery &amp; Cancellation</a></li>
           <li><a href="index.html#footer">Privacy Policy</a></li>
           <li><a href="index.html#footer">Terms of Service</a></li>
         </ul>
@@ -330,6 +334,7 @@
   <script src="assets/js/api-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/auth.js"></script>
+  <script src="assets/data/delivery.js"></script>
   <script src="assets/js/menu-api.js"></script>
   <script src="assets/data/images.js"></script>
   <script src="assets/js/images.js"></script>

@@ -118,6 +118,12 @@
   const cartShipmentCount = document.getElementById("cart-shipment-count");
   const cartBillCard = document.getElementById("cart-bill");
   const billItemsTotal = document.getElementById("bill-items-total");
+  const billDeliveryLabel = document.getElementById("bill-delivery-label");
+  const billDeliveryValue = document.getElementById("bill-delivery-value");
+  const checkoutItemsTotal = document.getElementById("checkout-items-total");
+  const checkoutDeliveryLabel = document.getElementById("checkout-delivery-label");
+  const checkoutDeliveryValue = document.getElementById("checkout-delivery-value");
+  const checkoutGrandTotal = document.getElementById("checkout-grand-total");
   const billTipRow = document.getElementById("bill-tip-row");
   const billTipValue = document.getElementById("bill-tip-value");
   const billGrandTotal = document.getElementById("bill-grand-total");
@@ -326,6 +332,38 @@
 
       metaRow.appendChild(statusBadge);
       metaRow.appendChild(payEl);
+
+      /* 10-minute cancellation window for individual orders */
+      const canUseCancelRule = typeof MomsMagicDelivery !== "undefined";
+      const withinWindow = canUseCancelRule && MomsMagicDelivery.canCancelOrder(order.created_at);
+      if (statusKey === "pending" || statusKey === "confirmed") {
+        if (withinWindow) {
+          const cancelBtn = document.createElement("button");
+          cancelBtn.type = "button";
+          cancelBtn.className = "order-btn order-btn--outline order-btn--sm";
+          cancelBtn.style.marginLeft = "auto";
+          cancelBtn.textContent = "Cancel order";
+          cancelBtn.addEventListener("click", async function () {
+            cancelBtn.disabled = true;
+            cancelBtn.textContent = "Cancelling...";
+            try {
+              await MomsMagicOrdersAPI.cancelOrder(order.id);
+              showToast("Order cancelled.");
+              renderOrderHistory(user);
+            } catch (err) {
+              showToast((err && err.message) || "Cancellation window closed.");
+              renderOrderHistory(user);
+            }
+          });
+          metaRow.appendChild(cancelBtn);
+        } else {
+          const closedEl = document.createElement("span");
+          closedEl.className = "history-item__payment";
+          closedEl.style.marginLeft = "auto";
+          closedEl.textContent = "Cancellation window closed.";
+          metaRow.appendChild(closedEl);
+        }
+      }
 
       card.appendChild(top);
       card.appendChild(itemsEl);
@@ -1013,11 +1051,16 @@
     const subtotal = cart.reduce(function (sum, item) {
       return sum + item.unitPrice * item.qty;
     }, 0);
+    const deliveryFee =
+      typeof MomsMagicDelivery !== "undefined"
+        ? MomsMagicDelivery.getDeliveryFee(subtotal)
+        : 0;
     const activeTip = loadUser() ? Math.max(0, Number(tipAmount) || 0) : 0;
     return {
       subtotal: subtotal,
+      deliveryFee: deliveryFee,
       tip: activeTip,
-      grandTotal: subtotal + activeTip
+      grandTotal: subtotal + deliveryFee + activeTip
     };
   }
 
@@ -1174,8 +1217,22 @@
   function updateProceedBar() {
     const user = loadUser();
     const totals = getCartTotals();
+    const isFreeDelivery = totals.deliveryFee === 0;
+    const deliveryLabel = isFreeDelivery
+      ? "Delivery: Free"
+      : "Delivery fee: " + formatINR(totals.deliveryFee);
+
     cartSubtotalEl.textContent = formatINR(totals.grandTotal);
     if (billItemsTotal) billItemsTotal.textContent = formatINR(totals.subtotal);
+    if (billDeliveryLabel) billDeliveryLabel.textContent = deliveryLabel;
+    if (billDeliveryValue) {
+      billDeliveryValue.textContent = isFreeDelivery ? "Free" : formatINR(totals.deliveryFee);
+      billDeliveryValue.classList.toggle("cart-bill__value--free", isFreeDelivery);
+    }
+    if (checkoutItemsTotal) checkoutItemsTotal.textContent = formatINR(totals.subtotal);
+    if (checkoutDeliveryLabel) checkoutDeliveryLabel.textContent = deliveryLabel;
+    if (checkoutDeliveryValue) checkoutDeliveryValue.textContent = isFreeDelivery ? "Free" : formatINR(totals.deliveryFee);
+    if (checkoutGrandTotal) checkoutGrandTotal.textContent = formatINR(totals.grandTotal);
     if (billTipRow && billTipValue) {
       billTipRow.hidden = totals.tip <= 0;
       billTipValue.textContent = formatINR(totals.tip);

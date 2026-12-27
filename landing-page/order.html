@@ -39,7 +39,10 @@
             class="order-nav__input"
             placeholder="Enter your hostel or area"
             aria-label="Enter your hostel or area"
+            aria-describedby="service-area-note"
           />
+          <!-- Add specific approved Lucknow neighbourhoods here once confirmed -->
+          <p id="service-area-note" style="font-size: 0.7rem; color: var(--order-text-muted); margin-top: 0.25rem; line-height: 1.25;">Currently delivering only in Lucknow.</p>
         </div>
 
         <!-- Mobile Right Controls: Cart + Hamburger -->
@@ -390,6 +393,7 @@
           <li><a href="order.html" aria-current="page">Home</a></li>
           <li><a href="explore.html">Explore Menu</a></li>
           <li><a href="tiffin.html">Daily Tiffin</a></li>
+          <li><a href="policy.html">Delivery &amp; Cancellation</a></li>
           <li><a href="login.html">Login</a></li>
           <li><a href="signup.html">Sign Up</a></li>
         </ul>
@@ -566,7 +570,7 @@
           </span>
           <span class="cart-bill__value" id="bill-items-total">₹0</span>
         </div>
-        <div class="cart-bill__row">
+        <div class="cart-bill__row" id="bill-delivery-row">
           <span class="cart-bill__label">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="18.5" cy="17.5" r="3.5" />
@@ -574,10 +578,13 @@
               <circle cx="15" cy="5" r="1" />
               <path d="M12 17.5V14l-3-3 4-3 2 3h2" />
             </svg>
-            <span>Delivery charge</span>
+            <span id="bill-delivery-label">Delivery fee: ₹30</span>
           </span>
-          <span class="cart-bill__value cart-bill__value--free">To be confirmed</span>
+          <span class="cart-bill__value" id="bill-delivery-value">₹30</span>
         </div>
+        <p style="font-size: 0.74rem; color: var(--order-text-muted); margin: 0.25rem 0 0.35rem;" id="bill-delivery-note">
+          Free delivery on orders of ₹199 or more.
+        </p>
         <div class="cart-bill__row" id="bill-tip-row" hidden>
           <span class="cart-bill__label">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -626,7 +633,7 @@
       <div class="cart-card cart-policy" id="cart-policy" hidden>
         <h3 class="cart-card__heading">Cancellation Policy</h3>
         <p class="cart-policy__text">
-          Payment method: Cash on Delivery — pay when your order arrives. Delivery fees and cancellation terms are confirmed with the kitchen.
+          Currently delivering only in Lucknow. Cancel individual orders within 10 minutes in My Orders. Payment: Cash on Delivery. <a href="policy.html" style="text-decoration: underline; color: var(--order-terracotta);">Read full policy</a>.
         </p>
       </div>
 
@@ -712,6 +719,14 @@
           <p class="order-error" id="checkout-address-error" role="alert"></p>
         </div>
 
+        <div class="cart-card" id="checkout-summary-box" style="margin: 0.5rem 0; padding: 0.8rem 0.9rem;">
+          <div class="cart-bill__row"><span>Items total</span><span id="checkout-items-total">₹0</span></div>
+          <div class="cart-bill__row"><span id="checkout-delivery-label">Delivery fee: ₹30</span><span id="checkout-delivery-value">₹30</span></div>
+          <div class="cart-bill__divider" aria-hidden="true"></div>
+          <div class="cart-bill__row cart-bill__row--total"><span>Total payable</span><strong id="checkout-grand-total">₹0</strong></div>
+          <p style="font-size: 0.74rem; color: var(--order-text-muted); margin-top: 0.35rem;">Free delivery on orders of ₹199 or more.</p>
+        </div>
+
         <button type="submit" class="order-btn order-btn--primary order-btn--full" id="checkout-submit-btn">
           Place Order (Cash on Delivery)
         </button>
@@ -756,6 +771,7 @@
   <script src="assets/js/api-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/auth.js"></script>
+  <script src="assets/data/delivery.js"></script>
   <script src="assets/js/menu-api.js"></script>
   <script src="assets/js/orders-api.js"></script>
   <script src="assets/data/dishes.js"></script>

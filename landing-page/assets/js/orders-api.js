@@ -185,12 +185,24 @@
     return data || [];
   }
 
+  /**
+   * Cancels an authenticated customer's own order (server enforces 10-minute window).
+   */
+  async function cancelOrder(orderId) {
+    const client = getClient();
+    if (!client) throw new Error("Database is not configured yet.");
+    const { data, error } = await client.rpc("cancel_order", { p_order_id: orderId });
+    if (error) throw error;
+    return data;
+  }
+
   global.MomsMagicOrdersAPI = {
     generateIdempotencyKey: generateIdempotencyKey,
     formatStatusLabel: formatStatusLabel,
     listAddresses: listAddresses,
     saveAddress: saveAddress,
     placeOrder: placeOrder,
+    cancelOrder: cancelOrder,
     listMyOrders: listMyOrders
   };
 })(window);

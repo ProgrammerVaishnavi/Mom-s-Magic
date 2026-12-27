@@ -1046,6 +1046,15 @@
     if (planState.pauseFrom && planState.pauseTo && planState.pauseTo < planState.pauseFrom) {
       pauseErrorEl.textContent = "Pause end date cannot be before start date.";
       valid = false;
+    } else if (
+      (planState.pauseFrom || planState.pauseTo) &&
+      typeof MomsMagicDelivery !== "undefined"
+    ) {
+      const checkDate = planState.pauseFrom || planState.pauseTo;
+      if (!MomsMagicDelivery.canPauseTiffinDate(checkDate)) {
+        pauseErrorEl.textContent = "Cutoff passed for this delivery.";
+        valid = false;
+      }
     }
 
     if (!demoAckCheckbox || !demoAckCheckbox.checked) {

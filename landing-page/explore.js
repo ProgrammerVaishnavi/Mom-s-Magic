@@ -864,7 +864,23 @@
       badge.textContent = String(totalCount);
     });
 
-    cartSubtotalEl.textContent = formatINR(subtotal);
+    const deliveryFee =
+      typeof MomsMagicDelivery !== "undefined"
+        ? MomsMagicDelivery.getDeliveryFee(subtotal)
+        : 0;
+    const isFree = deliveryFee === 0;
+    const grandTotal = subtotal + deliveryFee;
+    const deliveryLabel = isFree ? "Delivery: Free" : "Delivery fee: " + formatINR(deliveryFee);
+
+    cartSubtotalEl.textContent = formatINR(grandTotal);
+    const ci = document.getElementById("checkout-items-total");
+    const cdl = document.getElementById("checkout-delivery-label");
+    const cdv = document.getElementById("checkout-delivery-value");
+    const cgt = document.getElementById("checkout-grand-total");
+    if (ci) ci.textContent = formatINR(subtotal);
+    if (cdl) cdl.textContent = deliveryLabel;
+    if (cdv) cdv.textContent = isFree ? "Free" : formatINR(deliveryFee);
+    if (cgt) cgt.textContent = formatINR(grandTotal);
     cartItemsEl.innerHTML = "";
 
     const isConfirmVisible = !orderConfirmation.hidden;

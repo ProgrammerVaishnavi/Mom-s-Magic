@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Delivery fee, Lucknow service area, order cancellation, and daily tiffin pause/skip policy for Mom's Magic." />
+  <title>Delivery &amp; Cancellation Policy — Mom's Magic</title>
+
+  <!-- Shared Fonts: Literata (editorial serif) & Plus Jakarta Sans (clean sans-serif) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="order.css" />
+  <style>
+    .policy-nav__inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.65rem 1.25rem;
+    }
+    .policy-nav__links {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.35rem 1rem;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .policy-nav__links .order-nav__link {
+      white-space: nowrap;
+      padding: 0.25rem 0;
+    }
+    @media (max-width: 480px) {
+      .policy-nav__inner {
+        gap: 0.45rem 0.75rem;
+      }
+      .policy-nav__links {
+        gap: 0.25rem 0.9rem;
+      }
+      .policy-nav__links .order-nav__link {
+        font-size: 0.88rem;
+      }
+    }
+  </style>
+</head>
+<body class="order-page">
+
+  <header class="order-header" id="top">
+    <nav class="order-nav" aria-label="Policy page navigation">
+      <div class="order-container policy-nav__inner">
+        <a class="order-nav__brand" href="index.html">Mom's Magic</a>
+        <ul class="policy-nav__links">
+          <li><a class="order-nav__link" href="order.html">Home</a></li>
+          <li><a class="order-nav__link" href="explore.html">Explore Menu</a></li>
+          <li><a class="order-nav__link" href="tiffin.html">Daily Tiffin</a></li>
+        </ul>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="listings" aria-labelledby="policy-heading">
+      <div class="order-container" style="max-width: 52rem;">
+        <p class="story-card__eyebrow">Mom's Magic Policies</p>
+        <h1 class="discovery__title" id="policy-heading" style="margin-bottom: 0.75rem;">Delivery &amp; Cancellation Policy</h1>
+        <p class="discovery__subtitle" style="margin-bottom: 2rem;">
+          Clear, simple rules for individual food orders and Daily Tiffin plans.
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+          <article class="history-card" style="padding: 1.5rem;">
+            <h2 class="history-card__title" style="margin-bottom: 0.5rem;">1. Service Area</h2>
+            <p class="history-card__subtitle">
+              We are currently delivering only in <strong>Lucknow</strong>. You can enter your hostel or area name at checkout.
+              <!-- Specific approved Lucknow neighbourhoods can be listed here once confirmed. -->
+            </p>
+          </article>
+
+          <article class="history-card" style="padding: 1.5rem;">
+            <h2 class="history-card__title" style="margin-bottom: 0.5rem;">2. Delivery Fees</h2>
+            <ul style="padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.92rem; color: var(--order-text-muted); line-height: 1.55;">
+              <li><strong>Individual orders under ₹199:</strong> Delivery fee of <strong>₹30</strong> applies.</li>
+              <li><strong>Individual orders of ₹199 or more:</strong> <strong>Free delivery</strong>.</li>
+              <li><strong>Daily Tiffin plans:</strong> Delivery is <strong>included</strong> in the listed tiffin plan price.</li>
+            </ul>
+          </article>
+
+          <article class="history-card" style="padding: 1.5rem;">
+            <h2 class="history-card__title" style="margin-bottom: 0.5rem;">3. Cancelling Individual Orders</h2>
+            <p class="history-card__subtitle">
+              You can cancel an individual order from <strong>My Orders</strong> within <strong>10 minutes</strong> of placing it.
+              After 10 minutes, the <strong>Cancel order</strong> button is hidden and the order shows <em>&ldquo;Cancellation window closed.&rdquo;</em>
+            </p>
+          </article>
+
+          <article class="history-card" style="padding: 1.5rem;">
+            <h2 class="history-card__title" style="margin-bottom: 0.5rem;">4. Daily Tiffin Pause or Skip</h2>
+            <p class="history-card__subtitle">
+              You can request to pause or skip a Daily Tiffin delivery date only <strong>before 9:00 PM (IST) the day before</strong> that delivery.
+              Requests submitted at or after 9:00 PM the day before will show <em>&ldquo;Cutoff passed for this delivery.&rdquo;</em>
+            </p>
+          </article>
+
+          <article class="history-card" style="padding: 1.5rem;">
+            <h2 class="history-card__title" style="margin-bottom: 0.5rem;">5. Payments</h2>
+            <p class="history-card__subtitle">
+              Version 1 supports <strong>Cash on Delivery</strong> &mdash; pay when your meal arrives. Totals (including any delivery fee) are calculated and verified on our server.
+            </p>
+          </article>
+
+          <p class="cart-policy__text" style="text-align: center; padding: 0.75rem 0;">
+            <strong>Final policy to be confirmed before launch.</strong>
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="order-footer">
+    <div class="order-container order-footer__inner">
+      <a class="order-footer__brand" href="index.html">Mom's Magic</a>
+      <nav aria-label="Footer navigation">
+        <ul class="order-footer__links">
+          <li><a href="order.html">Home</a></li>
+          <li><a href="explore.html">Explore Menu</a></li>
+          <li><a href="tiffin.html">Daily Tiffin</a></li>
+          <li><a href="policy.html" aria-current="page">Delivery &amp; Cancellation</a></li>
+          <li><a href="login.html">Login</a></li>
+          <li><a href="signup.html">Sign Up</a></li>
+        </ul>
+      </nav>
+      <p class="order-footer__attribution">
+        Food photos by <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer">Pexels</a>.
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
