@@ -155,6 +155,7 @@
 
     if (!triggerBtn) return { syncLabel: function () {}, syncCheckboxes: function () {}, close: function () {} };
 
+    document.querySelectorAll(".meal-type-dropdown").forEach(function (el) { el.remove(); });
     const available = getAvailableOptions(dishes);
     const panel = document.createElement("div");
     panel.className = "meal-type-dropdown";

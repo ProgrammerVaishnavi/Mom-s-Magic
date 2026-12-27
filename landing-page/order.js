@@ -30,6 +30,16 @@
   };
 
   let mealTypeDropdown = null;
+  let menuDishes = [];
+  let thaliOptions = typeof THALI_OPTIONS !== "undefined" ? THALI_OPTIONS : {
+    rotis: { min: 0, max: 6, defaultQty: 2, pricePerExtra: 10 },
+    rice: [],
+    dal: { includedPrice: 0, types: [] },
+    sabzi: [],
+    salad: { price: 15 },
+    curd: { price: 20 },
+    addons: []
+  };
 
   let cart = loadCart();
   let activeDish = null;
@@ -370,7 +380,7 @@
      SECTION 3 & 4: FILTERS & DISH RENDERING
      ------------------------------------------------------------------------ */
   function setupNonVegToggleVisibility() {
-    const hasNonVeg = DISHES.some(function (dish) {
+    const hasNonVeg = menuDishes.some(function (dish) {
       return dish.type === "nonveg";
     });
     if (nonVegBtn) {
@@ -389,7 +399,7 @@
   function getFilteredDishes() {
     const query = filters.search.trim().toLowerCase();
 
-    return DISHES.filter(function (dish) {
+    return menuDishes.filter(function (dish) {
       if (filters.category) {
         const matchesCat = Array.isArray(dish.categories)
           ? dish.categories.includes(filters.category)
@@ -618,11 +628,11 @@
   function openCustomiseModal(dish) {
     activeDish = dish;
     customState = {
-      rotis: THALI_OPTIONS.rotis.defaultQty,
-      riceId: THALI_OPTIONS.rice[0].id,
+      rotis: thaliOptions.rotis.defaultQty,
+      riceId: thaliOptions.rice[0].id,
       dalIncluded: true,
-      dalTypeId: THALI_OPTIONS.dal.types[0].id,
-      sabziId: THALI_OPTIONS.sabzi[0].id,
+      dalTypeId: thaliOptions.dal.types[0].id,
+      sabziId: thaliOptions.sabzi[0].id,
       salad: false,
       curd: false,
       addonIds: []
@@ -631,12 +641,12 @@
     customiseTitle.textContent = dish.name;
     rotiHintEl.textContent =
       "Default " +
-      THALI_OPTIONS.rotis.defaultQty +
+      thaliOptions.rotis.defaultQty +
       " included (+" +
-      formatINR(THALI_OPTIONS.rotis.pricePerExtra) +
+      formatINR(thaliOptions.rotis.pricePerExtra) +
       " each extra)";
-    saladPriceHint.textContent = "+" + formatINR(THALI_OPTIONS.salad.price);
-    curdPriceHint.textContent = "+" + formatINR(THALI_OPTIONS.curd.price);
+    saladPriceHint.textContent = "+" + formatINR(thaliOptions.salad.price);
+    curdPriceHint.textContent = "+" + formatINR(thaliOptions.curd.price);
 
     customiseAddBtn.disabled = !dish.available;
     customiseAddBtn.textContent = dish.available ? "Add to Cart" : "Sold out";
@@ -661,12 +671,12 @@
   function renderCustomiseOptions() {
     /* Rotis */
     rotiCountEl.textContent = String(customState.rotis);
-    rotiDecBtn.disabled = customState.rotis <= THALI_OPTIONS.rotis.min;
-    rotiIncBtn.disabled = customState.rotis >= THALI_OPTIONS.rotis.max;
+    rotiDecBtn.disabled = customState.rotis <= thaliOptions.rotis.min;
+    rotiIncBtn.disabled = customState.rotis >= thaliOptions.rotis.max;
 
     /* Rice pills */
     riceOptionsEl.innerHTML = "";
-    THALI_OPTIONS.rice.forEach(function (opt) {
+    thaliOptions.rice.forEach(function (opt) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "pill-btn" + (customState.riceId === opt.id ? " is-selected" : "");
@@ -689,7 +699,7 @@
     dalTypeOptionsEl.innerHTML = "";
     dalTypeOptionsEl.hidden = !customState.dalIncluded;
     if (customState.dalIncluded) {
-      THALI_OPTIONS.dal.types.forEach(function (opt) {
+      thaliOptions.dal.types.forEach(function (opt) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "pill-btn" + (customState.dalTypeId === opt.id ? " is-selected" : "");
@@ -706,7 +716,7 @@
 
     /* Sabzi radio list */
     sabziOptionsEl.innerHTML = "";
-    THALI_OPTIONS.sabzi.forEach(function (opt) {
+    thaliOptions.sabzi.forEach(function (opt) {
       const label = document.createElement("label");
       label.className = "option-row";
 
@@ -748,7 +758,7 @@
 
     /* Add-ons checkboxes */
     addonsOptionsEl.innerHTML = "";
-    THALI_OPTIONS.addons.forEach(function (addon) {
+    thaliOptions.addons.forEach(function (addon) {
       const label = document.createElement("label");
       label.className = "option-row";
 
@@ -788,32 +798,32 @@
 
     let total = activeDish.price;
 
-    const extraRotis = Math.max(0, customState.rotis - THALI_OPTIONS.rotis.defaultQty);
-    total += extraRotis * THALI_OPTIONS.rotis.pricePerExtra;
+    const extraRotis = Math.max(0, customState.rotis - thaliOptions.rotis.defaultQty);
+    total += extraRotis * thaliOptions.rotis.pricePerExtra;
 
-    const riceOpt = THALI_OPTIONS.rice.find(function (r) {
+    const riceOpt = thaliOptions.rice.find(function (r) {
       return r.id === customState.riceId;
     });
     if (riceOpt) total += riceOpt.price;
 
     if (customState.dalIncluded) {
-      total += THALI_OPTIONS.dal.includedPrice;
-      const dalType = THALI_OPTIONS.dal.types.find(function (d) {
+      total += thaliOptions.dal.includedPrice;
+      const dalType = thaliOptions.dal.types.find(function (d) {
         return d.id === customState.dalTypeId;
       });
       if (dalType) total += dalType.price;
     }
 
-    const sabziOpt = THALI_OPTIONS.sabzi.find(function (s) {
+    const sabziOpt = thaliOptions.sabzi.find(function (s) {
       return s.id === customState.sabziId;
     });
     if (sabziOpt) total += sabziOpt.price;
 
-    if (customState.salad) total += THALI_OPTIONS.salad.price;
-    if (customState.curd) total += THALI_OPTIONS.curd.price;
+    if (customState.salad) total += thaliOptions.salad.price;
+    if (customState.curd) total += thaliOptions.curd.price;
 
     customState.addonIds.forEach(function (id) {
-      const addon = THALI_OPTIONS.addons.find(function (a) {
+      const addon = thaliOptions.addons.find(function (a) {
         return a.id === id;
       });
       if (addon) total += addon.price;
@@ -826,13 +836,13 @@
     const parts = [];
     parts.push("Rotis: " + customState.rotis);
 
-    const riceOpt = THALI_OPTIONS.rice.find(function (r) {
+    const riceOpt = thaliOptions.rice.find(function (r) {
       return r.id === customState.riceId;
     });
     if (riceOpt) parts.push("Rice: " + riceOpt.label);
 
     if (customState.dalIncluded) {
-      const dalType = THALI_OPTIONS.dal.types.find(function (d) {
+      const dalType = thaliOptions.dal.types.find(function (d) {
         return d.id === customState.dalTypeId;
       });
       parts.push("Dal: " + (dalType ? dalType.label : "Yes"));
@@ -840,7 +850,7 @@
       parts.push("Dal: No");
     }
 
-    const sabziOpt = THALI_OPTIONS.sabzi.find(function (s) {
+    const sabziOpt = thaliOptions.sabzi.find(function (s) {
       return s.id === customState.sabziId;
     });
     if (sabziOpt) parts.push("Sabzi: " + sabziOpt.label);
@@ -851,7 +861,7 @@
     if (customState.addonIds.length) {
       const addonNames = customState.addonIds
         .map(function (id) {
-          const addon = THALI_OPTIONS.addons.find(function (a) {
+          const addon = thaliOptions.addons.find(function (a) {
             return a.id === id;
           });
           return addon ? addon.label : "";
@@ -1461,7 +1471,7 @@
   });
 
   rotiDecBtn.addEventListener("click", function () {
-    if (customState && customState.rotis > THALI_OPTIONS.rotis.min) {
+    if (customState && customState.rotis > thaliOptions.rotis.min) {
       customState.rotis -= 1;
       renderCustomiseOptions();
       updateCustomisePrice();
@@ -1469,7 +1479,7 @@
   });
 
   rotiIncBtn.addEventListener("click", function () {
-    if (customState && customState.rotis < THALI_OPTIONS.rotis.max) {
+    if (customState && customState.rotis < thaliOptions.rotis.max) {
       customState.rotis += 1;
       renderCustomiseOptions();
       updateCustomisePrice();
@@ -1785,30 +1795,81 @@
     }, 80);
   }
 
-  if (typeof MomsMagicMealFilter !== "undefined") {
-    const initial = MomsMagicMealFilter.readFilterQuery(DISHES);
-    filters.vegOnly = initial.vegOnly;
-    filters.nonVegOnly = initial.nonVegOnly;
-    filters.availableOnly = initial.availableOnly;
-    filters.budget = initial.budget;
-    filters.category = initial.category;
-    filters.search = initial.search;
-    initial.selectedCuisines.forEach(function (c) { filters.selectedCuisines.add(c); });
-    initial.selectedMealStyles.forEach(function (m) { filters.selectedMealStyles.add(m); });
+  function applyCatalogToUI(dishes, options) {
+    menuDishes = dishes;
+    thaliOptions = options || thaliOptions;
 
-    vegBtn.setAttribute("aria-pressed", String(filters.vegOnly));
-    if (nonVegBtn) nonVegBtn.setAttribute("aria-pressed", String(filters.nonVegOnly));
-    availableBtn.setAttribute("aria-pressed", String(filters.availableOnly));
-    budgetSelect.value = filters.budget;
-    if (filters.search) searchInput.value = filters.search;
+    if (typeof MomsMagicMealFilter !== "undefined") {
+      const initial = MomsMagicMealFilter.readFilterQuery(menuDishes);
+      filters.vegOnly = initial.vegOnly;
+      filters.nonVegOnly = initial.nonVegOnly;
+      filters.availableOnly = initial.availableOnly;
+      filters.budget = initial.budget;
+      filters.category = initial.category;
+      filters.search = initial.search;
+      filters.selectedCuisines.clear();
+      filters.selectedMealStyles.clear();
+      initial.selectedCuisines.forEach(function (c) { filters.selectedCuisines.add(c); });
+      initial.selectedMealStyles.forEach(function (m) { filters.selectedMealStyles.add(m); });
 
-    mealTypeDropdown = MomsMagicMealFilter.createMealTypeDropdown({
-      triggerBtn: mealTypeBtn,
-      dishes: DISHES,
-      selectedCuisines: filters.selectedCuisines,
-      selectedMealStyles: filters.selectedMealStyles,
-      onChange: renderDishes
-    });
+      vegBtn.setAttribute("aria-pressed", String(filters.vegOnly));
+      if (nonVegBtn) nonVegBtn.setAttribute("aria-pressed", String(filters.nonVegOnly));
+      availableBtn.setAttribute("aria-pressed", String(filters.availableOnly));
+      budgetSelect.value = filters.budget;
+      if (filters.search) searchInput.value = filters.search;
+
+      mealTypeDropdown = MomsMagicMealFilter.createMealTypeDropdown({
+        triggerBtn: mealTypeBtn,
+        dishes: menuDishes,
+        selectedCuisines: filters.selectedCuisines,
+        selectedMealStyles: filters.selectedMealStyles,
+        onChange: renderDishes
+      });
+    }
+
+    setupNonVegToggleVisibility();
+    renderCategories();
+    renderDishes();
+  }
+
+  async function loadMenuFromDatabase() {
+    emptyState.hidden = true;
+    if (resultsCount) resultsCount.textContent = "";
+    if (typeof MomsMagicMenuAPI !== "undefined") {
+      MomsMagicMenuAPI.renderStatusCard(dishGrid, {
+        state: "loading",
+        title: "Loading today's menu...",
+        message: "Fetching fresh homemade dishes from the kitchen."
+      });
+
+      try {
+        const result = await MomsMagicMenuAPI.loadCatalog();
+        if (!result.dishes || result.dishes.length === 0) {
+          menuDishes = [];
+          MomsMagicMenuAPI.renderStatusCard(dishGrid, {
+            state: "empty",
+            title: "No dishes available right now",
+            message: "Our kitchen menu is currently empty. Please check back soon.",
+            onRetry: loadMenuFromDatabase
+          });
+          return;
+        }
+        applyCatalogToUI(result.dishes, result.thaliOptions);
+      } catch (err) {
+        const detail = err && err.code === "42501"
+          ? "Database read access isn't enabled yet. Run supabase/migrations/003_grants.sql in Supabase SQL Editor, then click Retry."
+          : "Please check your internet connection and try again.";
+        MomsMagicMenuAPI.renderStatusCard(dishGrid, {
+          state: "error",
+          title: "Could not load menu from database",
+          message: detail,
+          onRetry: loadMenuFromDatabase
+        });
+      }
+      return;
+    }
+
+    applyCatalogToUI(typeof DISHES !== "undefined" ? DISHES : [], thaliOptions);
   }
 
   function setupEditorialPhotos() {
@@ -1831,9 +1892,8 @@
     });
   }
 
-  setupNonVegToggleVisibility();
   setupEditorialPhotos();
   renderCategories();
-  renderDishes();
   renderCart();
+  loadMenuFromDatabase();
 })();

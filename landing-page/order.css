@@ -909,6 +909,60 @@
   margin-bottom: 1.25rem;
 }
 
+/* Shared Database Loading / Empty / Error State Card */
+.db-status-card {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  background-color: var(--order-beige);
+  border: 1px solid var(--order-border);
+  border-radius: var(--order-radius-card);
+  color: var(--order-brown);
+}
+
+.db-status-card--error {
+  background-color: #fdf2f2;
+  border-color: rgba(180, 50, 42, 0.25);
+}
+
+.db-status-card__spinner {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  border: 3px solid rgba(92, 61, 46, 0.16);
+  border-top-color: var(--order-terracotta);
+  animation: db-spin 700ms linear infinite;
+}
+
+@keyframes db-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.db-status-card__title {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--order-brown);
+}
+
+.db-status-card--error .db-status-card__title {
+  color: #8b1e1e;
+}
+
+.db-status-card__text {
+  max-width: 30rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--order-text-muted);
+}
+
 /* --------------------------------------------------------------------------
    SECTION 7: WHY MOM'S MAGIC?
    -------------------------------------------------------------------------- */

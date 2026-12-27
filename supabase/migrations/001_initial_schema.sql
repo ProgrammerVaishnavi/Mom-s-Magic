@@ -438,3 +438,13 @@ create policy "tiffin_subs_admin_update"
 create policy "tiffin_subs_admin_delete"
   on public.tiffin_subscriptions for delete
   using (public.is_admin());
+
+-- ============================================================================
+-- TABLE GRANTS (least-privilege; RLS above still restricts row access)
+-- ============================================================================
+grant usage on schema public to anon, authenticated;
+grant select on table public.dishes, public.addons, public.daily_tiffin_menus to anon, authenticated;
+grant insert, update, delete on table public.dishes, public.addons, public.daily_tiffin_menus to authenticated;
+grant select, update on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.addresses to authenticated;
+grant select, update, delete on table public.orders, public.order_items, public.tiffin_subscriptions to authenticated;

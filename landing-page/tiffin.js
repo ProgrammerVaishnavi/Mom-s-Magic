@@ -5,8 +5,8 @@
      - assets/js/auth.js            (navbar account state & email-keyed plans)
      - assets/data/images.js        (local slot photo fallback map IMAGES)
      - assets/js/images.js          (getPhoto Pexels helper & cache)
-     - assets/data/todays-menu.js   (TODAYS_MENU)
-     - assets/data/tiffin-options.js (TIFFIN_OPTIONS)
+     - assets/data/todays-menu.js   (todaysMenu)
+     - assets/data/tiffin-options.js (tiffinOptions)
    Saves tiffin plans to localStorage under "momsMagicTiffin".
    Never reads or modifies "momsMagicCart".
    ========================================================================== */
@@ -25,6 +25,21 @@
     4: "Thu",
     5: "Fri",
     6: "Sat"
+  };
+
+  let todaysMenu = { isoDate: "", date: "", partnerLabel: "Home chef partner", slots: {} };
+  let tiffinOptions = typeof TIFFIN_OPTIONS !== "undefined" ? TIFFIN_OPTIONS : {
+    rotiTypes: [],
+    rotiCount: { min: 0, max: 6, pricePerExtra: 10 },
+    spiceLevels: [],
+    salad: { price: 15 },
+    achar: [],
+    extras: [],
+    planTypes: [
+      { id: "one-day", label: "One day", days: 1, showDays: false },
+      { id: "weekly", label: "Weekly", days: 7, showDays: true },
+      { id: "monthly", label: "Monthly", days: 30, showDays: true }
+    ]
   };
 
   /* ------------------------------------------------------------------------
@@ -69,7 +84,7 @@
 
   function createDefaultSlotState(slot) {
     return {
-      rotiType: TIFFIN_OPTIONS.rotiTypes[0].id,
+      rotiType: tiffinOptions.rotiTypes[0].id,
       rotiCount: slot.defaultRotiCount,
       spice: "medium",
       salad: false,
@@ -85,7 +100,7 @@
   const selectedSlots = new Set(["lunch"]);
   const slotCustom = {};
   SLOT_ORDER.forEach(function (slotId) {
-    const slot = TODAYS_MENU.slots[slotId];
+    const slot = todaysMenu.slots[slotId];
     if (slot) slotCustom[slotId] = createDefaultSlotState(slot);
   });
 
@@ -167,24 +182,24 @@
      PRICING & SUMMARY CALCULATIONS
      ------------------------------------------------------------------------ */
   function calculateSlotPrice(slotId) {
-    const slot = TODAYS_MENU.slots[slotId];
+    const slot = todaysMenu.slots[slotId];
     const st = slotCustom[slotId];
     if (!slot || !st) return 0;
 
     let price = slot.basePrice;
 
     const rotiExtra = Math.max(0, st.rotiCount - slot.defaultRotiCount);
-    price += rotiExtra * TIFFIN_OPTIONS.rotiCount.pricePerExtra;
+    price += rotiExtra * tiffinOptions.rotiCount.pricePerExtra;
 
     if (st.salad) {
-      price += TIFFIN_OPTIONS.salad.price;
+      price += tiffinOptions.salad.price;
     }
 
-    const acharOpt = TIFFIN_OPTIONS.achar.find(function (a) { return a.id === st.achar; });
+    const acharOpt = tiffinOptions.achar.find(function (a) { return a.id === st.achar; });
     if (acharOpt) price += acharOpt.price;
 
     st.extras.forEach(function (extraId) {
-      const ext = TIFFIN_OPTIONS.extras.find(function (e) { return e.id === extraId; });
+      const ext = tiffinOptions.extras.find(function (e) { return e.id === extraId; });
       if (ext) price += ext.price;
     });
 
@@ -192,29 +207,29 @@
   }
 
   function buildSlotSummaryText(slotId) {
-    const slot = TODAYS_MENU.slots[slotId];
+    const slot = todaysMenu.slots[slotId];
     const st = slotCustom[slotId];
     const parts = [];
 
-    const rotiTypeObj = TIFFIN_OPTIONS.rotiTypes.find(function (r) { return r.id === st.rotiType; });
+    const rotiTypeObj = tiffinOptions.rotiTypes.find(function (r) { return r.id === st.rotiType; });
     if (st.rotiCount > 0 || slot.defaultRotiCount > 0) {
       parts.push(st.rotiCount + " " + (rotiTypeObj ? rotiTypeObj.label : "Roti"));
     }
 
-    const spiceObj = TIFFIN_OPTIONS.spiceLevels.find(function (s) { return s.id === st.spice; });
+    const spiceObj = tiffinOptions.spiceLevels.find(function (s) { return s.id === st.spice; });
     if (spiceObj) parts.push(spiceObj.label + " spice");
 
     if (st.salad) parts.push("Salad");
 
     if (st.achar && st.achar !== "none") {
-      const acharObj = TIFFIN_OPTIONS.achar.find(function (a) { return a.id === st.achar; });
+      const acharObj = tiffinOptions.achar.find(function (a) { return a.id === st.achar; });
       if (acharObj) parts.push(acharObj.label + " achar");
     }
 
     if (st.extras.length > 0) {
       const extNames = st.extras
         .map(function (id) {
-          const found = TIFFIN_OPTIONS.extras.find(function (e) { return e.id === id; });
+          const found = tiffinOptions.extras.find(function (e) { return e.id === id; });
           return found ? found.label : "";
         })
         .filter(Boolean);
@@ -225,7 +240,9 @@
   }
 
   function getTotals() {
-    const activeSlotIds = SLOT_ORDER.filter(function (id) { return selectedSlots.has(id); });
+    const activeSlotIds = SLOT_ORDER.filter(function (id) {
+      return selectedSlots.has(id) && Boolean(todaysMenu.slots[id]);
+    });
     const perDayTotal = activeSlotIds.reduce(function (sum, id) {
       return sum + calculateSlotPrice(id);
     }, 0);
@@ -286,7 +303,7 @@
     slotTabsEl.innerHTML = "";
 
     SLOT_ORDER.forEach(function (slotId) {
-      const slot = TODAYS_MENU.slots[slotId];
+      const slot = todaysMenu.slots[slotId];
       if (!slot) return;
 
       const label = document.createElement("label");
@@ -346,7 +363,7 @@
     }
 
     activeIds.forEach(function (slotId) {
-      const slot = TODAYS_MENU.slots[slotId];
+      const slot = todaysMenu.slots[slotId];
       const st = slotCustom[slotId];
 
       const card = document.createElement("article");
@@ -376,7 +393,7 @@
       h2.textContent = slot.title;
       const partner = document.createElement("p");
       partner.className = "meal-slot-card__partner";
-      partner.textContent = TODAYS_MENU.partnerLabel || "Home chef partner";
+      partner.textContent = todaysMenu.partnerLabel || "Home chef partner";
       titleGroup.appendChild(eyebrow);
       titleGroup.appendChild(h2);
       titleGroup.appendChild(partner);
@@ -451,7 +468,7 @@
 
       const rotiTypesWrap = document.createElement("div");
       rotiTypesWrap.className = "segmented-pills";
-      TIFFIN_OPTIONS.rotiTypes.forEach(function (opt) {
+      tiffinOptions.rotiTypes.forEach(function (opt) {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "seg-btn" + (st.rotiType === opt.id ? " is-selected" : "");
@@ -475,10 +492,10 @@
       dec.type = "button";
       dec.className = "slot-stepper__btn";
       dec.textContent = "−";
-      dec.disabled = st.rotiCount <= TIFFIN_OPTIONS.rotiCount.min;
+      dec.disabled = st.rotiCount <= tiffinOptions.rotiCount.min;
       dec.setAttribute("aria-label", "Decrease roti count for " + slot.title);
       dec.addEventListener("click", function () {
-        if (st.rotiCount > TIFFIN_OPTIONS.rotiCount.min) {
+        if (st.rotiCount > tiffinOptions.rotiCount.min) {
           st.rotiCount -= 1;
           confirmationBox.hidden = true;
           renderMealCards();
@@ -494,10 +511,10 @@
       inc.type = "button";
       inc.className = "slot-stepper__btn";
       inc.textContent = "+";
-      inc.disabled = st.rotiCount >= TIFFIN_OPTIONS.rotiCount.max;
+      inc.disabled = st.rotiCount >= tiffinOptions.rotiCount.max;
       inc.setAttribute("aria-label", "Increase roti count for " + slot.title);
       inc.addEventListener("click", function () {
-        if (st.rotiCount < TIFFIN_OPTIONS.rotiCount.max) {
+        if (st.rotiCount < tiffinOptions.rotiCount.max) {
           st.rotiCount += 1;
           confirmationBox.hidden = true;
           renderMealCards();
@@ -518,7 +535,7 @@
         "Default " +
         slot.defaultRotiCount +
         " included (+" +
-        formatINR(TIFFIN_OPTIONS.rotiCount.pricePerExtra) +
+        formatINR(tiffinOptions.rotiCount.pricePerExtra) +
         " each extra, placeholder)";
       rotiBlock.appendChild(rotiHint);
       grid.appendChild(rotiBlock);
@@ -534,7 +551,7 @@
       spiceWrap.setAttribute("role", "group");
       spiceWrap.setAttribute("aria-label", slot.title + " spice level");
 
-      TIFFIN_OPTIONS.spiceLevels.forEach(function (opt) {
+      tiffinOptions.spiceLevels.forEach(function (opt) {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "seg-btn" + (st.spice === opt.id ? " is-selected" : "");
@@ -558,7 +575,7 @@
       saladBlock.className = "custom-block";
       const saladLabel = document.createElement("span");
       saladLabel.className = "tiffin-label";
-      saladLabel.textContent = "Salad (+" + formatINR(TIFFIN_OPTIONS.salad.price) + ")";
+      saladLabel.textContent = "Salad (+" + formatINR(tiffinOptions.salad.price) + ")";
       const saladWrap = document.createElement("div");
       saladWrap.className = "segmented-pills";
       [
@@ -590,7 +607,7 @@
       acharLabel.textContent = "Achar (Pickle)";
       const acharWrap = document.createElement("div");
       acharWrap.className = "choice-grid";
-      TIFFIN_OPTIONS.achar.forEach(function (opt) {
+      tiffinOptions.achar.forEach(function (opt) {
         const lbl = document.createElement("label");
         lbl.className = "choice-chip";
         const radio = document.createElement("input");
@@ -630,7 +647,7 @@
       extrasLabel.textContent = "Extra Items (placeholder prices)";
       const extrasWrap = document.createElement("div");
       extrasWrap.className = "choice-grid";
-      TIFFIN_OPTIONS.extras.forEach(function (opt) {
+      tiffinOptions.extras.forEach(function (opt) {
         const lbl = document.createElement("label");
         lbl.className = "choice-chip";
         const cb = document.createElement("input");
@@ -683,14 +700,14 @@
     const slotsToShow = [];
 
     if (activeIds.length === 1) {
-      const slot = TODAYS_MENU.slots[activeIds[0]];
+      const slot = todaysMenu.slots[activeIds[0]];
       if (slot && Array.isArray(slot.deliverySlots)) {
         slot.deliverySlots.forEach(function (s) { slotsToShow.push(s); });
       }
     } else if (activeIds.length > 1) {
       slotsToShow.push("Per-slot standard windows (to be confirmed)");
       activeIds.forEach(function (id) {
-        const slot = TODAYS_MENU.slots[id];
+        const slot = todaysMenu.slots[id];
         if (slot && slot.deliverySlots && slot.deliverySlots[0]) {
           slotsToShow.push(slot.title + ": " + slot.deliverySlots[0]);
         }
@@ -721,7 +738,7 @@
       summarySlotsEl.appendChild(p);
     } else {
       totals.activeSlotIds.forEach(function (id) {
-        const slot = TODAYS_MENU.slots[id];
+        const slot = todaysMenu.slots[id];
         const item = document.createElement("div");
         item.className = "summary-slot-item";
 
@@ -1039,7 +1056,7 @@
     if (!valid) return;
 
     const currentUser = loadUser();
-    const planLabelObj = TIFFIN_OPTIONS.planTypes.find(function (p) { return p.id === planState.planType; });
+    const planLabelObj = tiffinOptions.planTypes.find(function (p) { return p.id === planState.planType; });
     const pauseRequest =
       planState.pauseFrom || planState.pauseTo
         ? { from: planState.pauseFrom || "", to: planState.pauseTo || "" }
@@ -1047,7 +1064,7 @@
 
     const record = {
       id: "MMT-" + Date.now().toString().slice(-6),
-      menuDate: TODAYS_MENU.date,
+      menuDate: todaysMenu.date,
       planType: planState.planType,
       planLabel: planLabelObj ? planLabelObj.label : planState.planType,
       startDate: planState.startDate,
@@ -1060,7 +1077,7 @@
       address: addressVal,
       pauseRequest: pauseRequest,
       slots: totals.activeSlotIds.map(function (id) {
-        const slot = TODAYS_MENU.slots[id];
+        const slot = todaysMenu.slots[id];
         return {
           id: id,
           title: slot.title,
@@ -1135,18 +1152,82 @@
   if (guestNoticeEl) {
     guestNoticeEl.hidden = Boolean(activeUser);
   }
-  if (todaysDateLine && TODAYS_MENU.date) {
-    todaysDateLine.textContent = "Today's menu, " + TODAYS_MENU.date;
-  }
-  if (partnerLabelEl && TODAYS_MENU.partnerLabel) {
-    partnerLabelEl.textContent = TODAYS_MENU.partnerLabel;
+  async function loadTiffinMenuFromDatabase() {
+    if (typeof MomsMagicMenuAPI !== "undefined") {
+      MomsMagicMenuAPI.renderStatusCard(mealCardsEl, {
+        state: "loading",
+        title: "Loading today's tiffin menu...",
+        message: "Fetching today's meal slots from the kitchen."
+      });
+      if (slotTabsEl) slotTabsEl.innerHTML = "";
+      if (confirmBtn) confirmBtn.disabled = true;
+
+      try {
+        const result = await MomsMagicMenuAPI.loadTodaysTiffinMenu();
+        todaysMenu = result.menu;
+        tiffinOptions = result.tiffinOptions || tiffinOptions;
+
+        if (todaysDateLine && todaysMenu.date) {
+          todaysDateLine.textContent = "Today's menu, " + todaysMenu.date;
+        }
+        if (partnerLabelEl && todaysMenu.partnerLabel) {
+          partnerLabelEl.textContent = todaysMenu.partnerLabel;
+        }
+
+        if (result.slotCount === 0) {
+          MomsMagicMenuAPI.renderStatusCard(mealCardsEl, {
+            state: "empty",
+            title: "Today's tiffin menu isn't published yet",
+            message: "No meal slots are listed for " + todaysMenu.date + ". Please check back shortly.",
+            onRetry: loadTiffinMenuFromDatabase
+          });
+          updateSummary();
+          return;
+        }
+
+        // Reset customisations so default roti counts match the live menu
+        Object.keys(slotCustom).forEach(function (k) { delete slotCustom[k]; });
+        SLOT_ORDER.forEach(function (slotId) {
+          if (todaysMenu.slots[slotId]) {
+            slotCustom[slotId] = createDefaultSlotState(todaysMenu.slots[slotId]);
+          }
+        });
+        // Ensure at least one available slot is selected if default isn't present
+        const activeAvailable = SLOT_ORDER.filter(function (id) { return Boolean(todaysMenu.slots[id]); });
+        if (!activeAvailable.some(function (id) { return selectedSlots.has(id); }) && activeAvailable.length > 0) {
+          selectedSlots.clear();
+          selectedSlots.add(activeAvailable[0]);
+        }
+        if (confirmBtn) confirmBtn.disabled = false;
+        renderSlotTabs();
+        renderMealCards();
+        populateDeliveryTimes();
+        updateSummary();
+      } catch (err) {
+        const detail = err && err.code === "42501"
+          ? "Database read access isn't enabled yet. Run supabase/migrations/003_grants.sql in Supabase SQL Editor, then click Retry."
+          : "Please check your internet connection and try again.";
+        MomsMagicMenuAPI.renderStatusCard(mealCardsEl, {
+          state: "error",
+          title: "Could not load today's tiffin menu",
+          message: detail,
+          onRetry: loadTiffinMenuFromDatabase
+        });
+        updateSummary();
+      }
+      return;
+    }
+
+    todaysMenu = typeof TODAYS_MENU !== "undefined" ? TODAYS_MENU : todaysMenu;
+    if (confirmBtn) confirmBtn.disabled = false;
+    renderSlotTabs();
+    renderMealCards();
+    populateDeliveryTimes();
+    updateSummary();
   }
 
-  renderSlotTabs();
-  renderMealCards();
-  populateDeliveryTimes();
-  updateSummary();
   renderPlanHistory(activeUser);
+  loadTiffinMenuFromDatabase();
 
   window.addEventListener("hashchange", function () {
     renderPlanHistory(loadUser());

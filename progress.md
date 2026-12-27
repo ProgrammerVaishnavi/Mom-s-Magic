@@ -295,7 +295,8 @@ All data files explicitly carry placeholder comments:
 - [ ] Phase 1 wrap-up: delete approved unused/duplicate files, replace generic Instagram URL / confirm support email
 - [ ] Phase 2 live setup: create free Supabase project and run `001_initial_schema.sql`, `002_rpc_functions.sql`, and `seed.sql`
 - [~] **Phase 3 live auth test:** Code is wired and UI/validation verified; live signup/login/verification email/reset/Google OAuth flow awaits user enabling Google provider & Redirect URLs in Supabase Dashboard
-- [ ] Phase 4: Load dishes, add-ons, and daily tiffin menu from Supabase
+- [x] **Phase 4 (Menu from Supabase):** Added `landing-page/assets/js/menu-api.js`, `supabase/migrations/003_grants.sql` (fixes HTTP `401`/`42501` missing table grants for `anon`/`authenticated`), and `.db-status-card` styles in `order.css`. Wired `order.html`/`order.js`, `explore.html`/`explore.js`, and `tiffin.html`/`tiffin.js` to load live dishes, add-ons, and today's `Asia/Kolkata` tiffin menu from Supabase with loading, empty, and error + `Retry` states (fixed `tiffin.js` `getTotals()` guard for empty slots). Verified cleanly on desktop & `375px` mobile with 0 JS exceptions.
+- [~] **Phase 4 live data test:** Code wired and loading/error/`Retry` states verified cleanly against live HTTP `401` (`42501`); awaits user running `supabase/migrations/003_grants.sql` in Supabase SQL Editor so the 37 dishes, 30 add-ons, and 4 daily tiffin slots populate live
 - [ ] Phase 5: Save addresses & COD orders via server-side function (validate items/totals, prevent duplicates)
 - [ ] Phase 6: Save tiffin plans in Supabase with India time, pause/skip & cancel
 - [ ] Phase 7: Build RLS-protected `admin.html`
