@@ -197,8 +197,8 @@
     img.loading = "lazy";
     img.style.objectFit = "cover";
 
-    let resolvedUrl = null;
-    if (typeof getPhoto === "function" && dish.imageQuery) {
+    let resolvedUrl = dish.imagePath || null;
+    if (!resolvedUrl && typeof getPhoto === "function" && dish.imageQuery) {
       resolvedUrl = await getPhoto(dish.imageQuery, "medium");
     }
 

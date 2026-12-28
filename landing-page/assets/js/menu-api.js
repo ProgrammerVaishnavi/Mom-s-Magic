@@ -50,6 +50,8 @@
       featured: Boolean(row.featured),
       imageQuery: row.image_query || row.name || "",
       imagePath: row.image_path || null,
+      prepTime: row.prep_time || "",
+      servingSize: row.serving_size || "",
       isSampleData: Boolean(row.is_sample_data)
     };
   }
@@ -196,7 +198,11 @@
         basePrice: Number(row.base_price) || 0,
         defaultRotiCount: Number(row.default_roti_count) || 0,
         imageKey: row.image_key || row.slot,
+        imageUrl: row.image_url || null,
         imageQuery: row.image_query || row.title || row.slot,
+        description: row.description || "",
+        availablePortions: row.available_portions != null ? Number(row.available_portions) : null,
+        status: row.status || (row.active ? "published" : "unavailable"),
         deliverySlots: Array.isArray(row.delivery_slots) ? row.delivery_slots : [],
         items: Array.isArray(row.items) ? row.items : [],
         isSampleData: Boolean(row.is_sample_data)

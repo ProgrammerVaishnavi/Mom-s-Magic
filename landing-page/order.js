@@ -572,12 +572,14 @@
       badge.textContent = dish.available ? "Available" : "Sold out";
       media.appendChild(badge);
 
-      const dishQuery =
-        dish.imageQuery ||
-        (typeof IMAGE_QUERIES === "object" && IMAGE_QUERIES !== null ? IMAGE_QUERIES[dish.id] : "") ||
-        dish.name;
+      const dishQuery = dish.imagePath
+        ? ""
+        : dish.imageQuery ||
+          (typeof IMAGE_QUERIES === "object" && IMAGE_QUERIES !== null ? IMAGE_QUERIES[dish.id] : "") ||
+          dish.name;
       const localDishPath =
-        typeof IMAGES === "object" && IMAGES !== null && IMAGES[dish.id] ? IMAGES[dish.id] : "";
+        dish.imagePath ||
+        (typeof IMAGES === "object" && IMAGES !== null && IMAGES[dish.id] ? IMAGES[dish.id] : "");
 
       if (typeof applyPhotoWithFallback === "function") {
         applyPhotoWithFallback(media, dishQuery, localDishPath, dish.name, {

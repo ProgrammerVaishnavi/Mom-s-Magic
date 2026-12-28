@@ -298,8 +298,8 @@
   }
 
   async function attachSlotPhoto(mediaEl, slot) {
-    let url = null;
-    if (typeof getPhoto === "function" && slot.imageQuery) {
+    let url = slot.imageUrl || null;
+    if (!url && typeof getPhoto === "function" && slot.imageQuery) {
       url = await getPhoto(slot.imageQuery, "medium");
     }
     if (!url && typeof IMAGES === "object" && IMAGES !== null && IMAGES[slot.imageKey]) {
