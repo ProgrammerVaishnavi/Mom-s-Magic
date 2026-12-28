@@ -6,16 +6,9 @@
 (function (global) {
   "use strict";
 
-  const isLocalHost =
-    global.location.hostname === "localhost" ||
-    global.location.hostname === "127.0.0.1";
-
   const CONFIG = {
-    // After deploying the backend to Render, replace the production URL below:
-    // e.g. "https://moms-magic-api.onrender.com" (no trailing slash)
-    API_BASE_URL: isLocalHost
-      ? "https://mom-s-magic-landing-page.vercel.app"
-      : "",
+    // Live Render backend API URL (no trailing slash)
+    API_BASE_URL: "https://moms-magic-api.onrender.com",
 
     // Public Supabase config (Phase 3 — safe for browser, protected by RLS)
     SUPABASE_URL: "https://adrbdmqrhqnprvavxpio.supabase.co",
