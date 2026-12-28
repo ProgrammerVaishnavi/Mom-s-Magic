@@ -6,381 +6,459 @@
   <meta name="robots" content="noindex, nofollow" />
   <title>Kitchen Admin — Mom's Magic</title>
 
-  <!-- Shared Fonts: Literata (editorial serif) & Plus Jakarta Sans (clean sans-serif) -->
+  <!-- Shared Fonts: Literata (heading serif) & Plus Jakarta Sans (clean UI sans) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,500..700;1,7..72,500..700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="order.css" />
-  <link rel="stylesheet" href="admin.css?v=3" />
+  <link rel="stylesheet" href="assets/css/admin.css" />
 </head>
 <body class="order-page admin-page">
 
   <!-- =====================================================================
-       AUTH GATE (Shown when logged out, checking role, or not admin)
-       Enforced by Postgres RLS + public.is_admin() — NEVER trust UI alone.
+       SECURE ADMIN GATE (Supabase Auth + Postgres public.is_admin() + RLS)
+       Never replaced with a hardcoded frontend PIN.
        ===================================================================== -->
-  <div class="admin-gate-shell" id="admin-gate-shell">
-    <header class="admin-gate-topbar">
-      <div class="admin-gate-topbar__inner">
-        <a class="admin-brand" href="index.html">
-          <span class="admin-brand__mark" aria-hidden="true">M</span>
-          <span class="admin-brand__text">Mom's Magic</span>
-          <span class="admin-badge">Admin</span>
+  <div class="adm-gate-shell" id="admin-gate-shell">
+    <header class="adm-gate-top">
+      <div class="adm-gate-top__inner">
+        <a class="adm-brand" href="index.html">
+          <span class="adm-brand__mark" aria-hidden="true">M</span>
+          <span class="adm-brand__name">Mom's Magic</span>
+          <span class="adm-pill-badge">Admin</span>
         </a>
-        <div class="admin-gate-topbar__links">
+        <nav class="adm-gate-top__nav" aria-label="Storefront links">
           <a href="order.html">Store</a>
           <a href="explore.html">Explore</a>
           <a href="tiffin.html">Daily Tiffin</a>
-        </div>
+        </nav>
       </div>
     </header>
 
-    <main class="admin-gate-main">
-      <section class="admin-gate" id="admin-gate" aria-live="polite">
+    <main class="adm-gate-main">
+      <section class="adm-gate-card" id="admin-gate" aria-live="polite">
         <span class="db-status-card__spinner" id="admin-gate-spinner" aria-hidden="true"></span>
-        <div class="admin-gate__icon" id="admin-gate-icon" hidden aria-hidden="true">
+        <div class="adm-gate-card__icon" id="admin-gate-icon" hidden aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
         </div>
-        <h1 class="admin-gate__title" id="admin-gate-title">Checking admin access...</h1>
-        <p class="admin-gate__text" id="admin-gate-text">Verifying your account role securely with Supabase Row Level Security.</p>
-        <div class="admin-gate__actions" id="admin-gate-actions" hidden></div>
-        <p class="admin-gate__foot">Protected by Supabase Auth &amp; Postgres RLS</p>
+        <h1 class="adm-gate-card__title" id="admin-gate-title">Checking admin access...</h1>
+        <p class="adm-gate-card__text" id="admin-gate-text">Verifying your account role securely with Supabase Row Level Security.</p>
+        <div class="adm-gate-card__actions" id="admin-gate-actions" hidden></div>
+        <p class="adm-gate-card__note">Protected by Supabase Auth &amp; Postgres RLS</p>
       </section>
     </main>
   </div>
 
   <!-- =====================================================================
-       ADMIN WORKSPACE (Shown ONLY after server-side is_admin() === true)
+       ADMIN WORKSPACE (Shown ONLY after public.is_admin() === true)
        ===================================================================== -->
-  <div class="admin-shell" id="admin-app" hidden>
+  <div class="adm-shell" id="admin-app" hidden>
 
-    <!-- Mobile Sidebar Backdrop -->
-    <div class="admin-sidebar-backdrop" id="admin-sidebar-backdrop" hidden></div>
+    <!-- Desktop Sidebar -->
+    <aside class="adm-sidebar" aria-label="Admin navigation">
+      <a class="adm-brand adm-sidebar__brand" href="index.html">
+        <span class="adm-brand__mark" aria-hidden="true">M</span>
+        <span class="adm-brand__name">Mom's Magic</span>
+      </a>
 
-    <!-- LEFT SIDEBAR NAVIGATION -->
-    <aside class="admin-sidebar" id="admin-sidebar" aria-label="Admin navigation">
-      <div class="admin-sidebar__brand-row">
-        <a class="admin-brand" href="index.html">
-          <span class="admin-brand__mark" aria-hidden="true">M</span>
-          <span class="admin-brand__text">Mom's Magic</span>
-        </a>
-        <button type="button" class="admin-sidebar__close" id="admin-sidebar-close" aria-label="Close navigation">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
+      <p class="adm-sidebar__label">Kitchen</p>
+
+      <nav class="adm-sidebar__nav" role="tablist" aria-label="Admin sections">
+        <button type="button" class="adm-nav-btn is-active" data-tab="overview" role="tab" aria-selected="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="7" height="9" x="3" y="3" rx="1" />
+            <rect width="7" height="5" x="14" y="3" rx="1" />
+            <rect width="7" height="9" x="14" y="12" rx="1" />
+            <rect width="7" height="5" x="3" y="16" rx="1" />
           </svg>
+          <span class="adm-nav-btn__text">Overview</span>
         </button>
-      </div>
 
-      <p class="admin-sidebar__section-label">Kitchen Workspace</p>
-
-      <nav class="admin-nav" role="tablist" aria-label="Admin sections">
-        <button type="button" class="admin-nav__item is-active" data-tab="orders" role="tab" aria-selected="true">
-          <svg class="admin-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button type="button" class="adm-nav-btn" data-tab="orders" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
             <path d="M3 6h18" />
             <path d="M16 10a4 4 0 0 1-8 0" />
           </svg>
-          <span class="admin-nav__label">Orders</span>
-          <span class="admin-nav__count" id="nav-count-orders">0</span>
+          <span class="adm-nav-btn__text">Orders</span>
+          <span class="adm-nav-btn__badge" id="nav-badge-orders">0</span>
         </button>
 
-        <button type="button" class="admin-nav__item" data-tab="tiffin-plans" role="tab" aria-selected="false">
-          <svg class="admin-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="18" rx="2" />
-            <path d="M16 2v4" />
-            <path d="M8 2v4" />
-            <path d="M3 10h18" />
+        <button type="button" class="adm-nav-btn" data-tab="tiffin" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="18" x="3" y="4" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
           </svg>
-          <span class="admin-nav__label">Tiffin Plans</span>
-          <span class="admin-nav__count" id="nav-count-plans">0</span>
+          <span class="adm-nav-btn__text">Tiffin Plans</span>
+          <span class="adm-nav-btn__badge" id="nav-badge-pause">0</span>
         </button>
 
-        <button type="button" class="admin-nav__item" data-tab="dishes" role="tab" aria-selected="false">
-          <svg class="admin-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button type="button" class="adm-nav-btn" data-tab="menu" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
             <path d="M7 2v20" />
-            <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+            <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
           </svg>
-          <span class="admin-nav__label">Dishes</span>
-          <span class="admin-nav__count" id="nav-count-dishes">0</span>
+          <span class="adm-nav-btn__text">Menu</span>
+          <span class="adm-nav-btn__badge" id="nav-badge-menu">0</span>
         </button>
 
-        <button type="button" class="admin-nav__item" data-tab="daily-menu" role="tab" aria-selected="false">
-          <svg class="admin-nav__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3v18" />
-            <rect width="18" height="18" x="3" y="3" rx="2" />
-            <path d="M3 9h18" />
-            <path d="M3 15h18" />
+        <button type="button" class="adm-nav-btn" data-tab="todays-menu" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.66 6.66-1.41 1.41M19.07 4.93l-1.41 1.41" />
           </svg>
-          <span class="admin-nav__label">Daily Tiffin Menu</span>
-          <span class="admin-nav__count" id="nav-count-menu">0/4</span>
+          <span class="adm-nav-btn__text">Today's Menu</span>
+          <span class="adm-nav-btn__badge" id="nav-badge-slots">0/4</span>
+        </button>
+
+        <button type="button" class="adm-nav-btn" data-tab="settings" role="tab" aria-selected="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09c-.658.003-1.25.396-1.51 1Z" />
+          </svg>
+          <span class="adm-nav-btn__text">Settings</span>
         </button>
       </nav>
 
-      <p class="admin-sidebar__section-label">Storefront</p>
-
-      <div class="admin-sidebar__links">
-        <a class="admin-sidebar__link" href="order.html">
-          <span>Order Page</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7 17 17 7" /><path d="M7 7h10v10" />
+      <div class="adm-sidebar__foot">
+        <a class="adm-store-link" href="order.html">
+          <span>Open Customer Store</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 17 17 7M7 7h10v10" />
           </svg>
         </a>
-        <a class="admin-sidebar__link" href="explore.html">
-          <span>Explore Menu</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7 17 17 7" /><path d="M7 7h10v10" />
-          </svg>
-        </a>
-        <a class="admin-sidebar__link" href="tiffin.html">
-          <span>Daily Tiffin</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7 17 17 7" /><path d="M7 7h10v10" />
-          </svg>
-        </a>
-        <a class="admin-sidebar__link" href="policy.html">
-          <span>Policy Page</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M7 17 17 7" /><path d="M7 7h10v10" />
-          </svg>
-        </a>
-      </div>
-
-      <div class="admin-sidebar__footer">
-        <div class="admin-profile-chip">
-          <span class="admin-profile-chip__avatar" id="admin-avatar">A</span>
-          <div class="admin-profile-chip__meta">
-            <strong class="admin-profile-chip__role">Kitchen Admin</strong>
-            <span class="admin-profile-chip__email" id="admin-email">Loading...</span>
+        <div class="adm-user-chip">
+          <span class="adm-user-chip__avatar" id="admin-avatar">A</span>
+          <div class="adm-user-chip__meta">
+            <strong>Kitchen Admin</strong>
+            <span id="admin-email">Loading...</span>
           </div>
         </div>
-        <button type="button" class="admin-signout-btn" id="admin-signout-btn">
+        <button type="button" class="adm-lock-btn" id="sidebar-lock-btn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
-          <span>Sign Out</span>
+          <span>Lock &amp; Sign Out</span>
         </button>
       </div>
     </aside>
 
-    <!-- MAIN CONTENT AREA -->
-    <div class="admin-content">
+    <!-- Main Workspace Column -->
+    <div class="adm-workspace">
 
       <!-- Sticky Top Bar -->
-      <header class="admin-topbar">
-        <div class="admin-topbar__left">
-          <button type="button" class="admin-menu-btn" id="admin-menu-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="admin-sidebar">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-          </button>
-          <div>
-            <h1 class="admin-topbar__title" id="admin-page-title">Orders</h1>
-            <p class="admin-topbar__subtitle" id="admin-subtitle">Manage incoming Cash on Delivery orders and fulfillment status.</p>
-          </div>
+      <header class="adm-topbar">
+        <div class="adm-topbar__title-wrap">
+          <h1 class="adm-topbar__title" id="admin-page-title">Overview</h1>
+          <span class="adm-pill-badge">Admin</span>
         </div>
 
-        <div class="admin-topbar__right">
-          <span class="admin-date-pill" id="admin-ist-date">Today (IST)</span>
-          <button type="button" class="order-btn order-btn--outline order-btn--sm admin-refresh-btn" id="admin-refresh-btn">
+        <div class="adm-topbar__controls">
+          <div class="adm-search-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <path d="M21 3v6h-6" />
+              <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
             </svg>
-            <span>Refresh</span>
+            <input type="search" id="global-search" class="adm-input adm-search-input" placeholder="Search orders, plans, dishes..." aria-label="Search orders, tiffin plans, or dishes" />
+          </div>
+          <span class="adm-date-chip" id="admin-ist-date">Today (IST)</span>
+          <button type="button" class="adm-icon-btn" id="admin-refresh-btn" aria-label="Refresh kitchen data" title="Refresh data">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" />
+            </svg>
           </button>
         </div>
       </header>
 
-      <main class="admin-main">
+      <!-- Workspace Body -->
+      <main class="adm-main">
 
-        <!-- KPI SUMMARY STRIP (Click any card to jump to that section) -->
-        <section class="admin-stats" aria-label="Kitchen KPI summary">
-          <button type="button" class="admin-stat-card" data-jump="orders">
-            <div class="admin-stat-card__top">
-              <span class="admin-stat-card__label">Pending Orders</span>
-              <span class="admin-stat-icon admin-stat-icon--amber" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-                  <path d="M3 6h18" />
-                </svg>
-              </span>
-            </div>
-            <strong class="admin-stat-card__value" id="stat-pending-orders">0</strong>
-            <div class="admin-stat-card__foot">
-              <span class="admin-dot admin-dot--amber" id="dot-orders"></span>
-              <span id="stat-orders-caption">Checking live orders...</span>
-            </div>
-          </button>
-
-          <button type="button" class="admin-stat-card" data-jump="tiffin-plans">
-            <div class="admin-stat-card__top">
-              <span class="admin-stat-card__label">Open Tiffin Plans</span>
-              <span class="admin-stat-icon admin-stat-icon--blue" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="4" width="18" height="18" rx="2" />
-                  <path d="M16 2v4M8 2v4M3 10h18" />
-                </svg>
-              </span>
-            </div>
-            <strong class="admin-stat-card__value" id="stat-open-plans">0</strong>
-            <div class="admin-stat-card__foot">
-              <span class="admin-dot admin-dot--blue" id="dot-plans"></span>
-              <span id="stat-plans-caption">Pending &amp; active plans</span>
-            </div>
-          </button>
-
-          <button type="button" class="admin-stat-card" data-jump="dishes">
-            <div class="admin-stat-card__top">
-              <span class="admin-stat-card__label">Dishes Available</span>
-              <span class="admin-stat-icon admin-stat-icon--green" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                  <polyline points="22 4 12 14.01 9 11.01" />
-                </svg>
-              </span>
-            </div>
-            <strong class="admin-stat-card__value" id="stat-dishes">0 / 0</strong>
-            <div class="admin-progress" aria-hidden="true">
-              <span class="admin-progress__bar admin-progress__bar--green" id="bar-dishes" style="width: 0%;"></span>
-            </div>
-            <div class="admin-stat-card__foot">
-              <span class="admin-dot admin-dot--green" id="dot-dishes"></span>
-              <span id="stat-dishes-caption">Ready to order</span>
-            </div>
-          </button>
-
-          <button type="button" class="admin-stat-card" data-jump="daily-menu">
-            <div class="admin-stat-card__top">
-              <span class="admin-stat-card__label">Today's Tiffin Slots</span>
-              <span class="admin-stat-icon admin-stat-icon--terra" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-              </span>
-            </div>
-            <strong class="admin-stat-card__value" id="stat-today-slots">0 / 4</strong>
-            <div class="admin-progress" aria-hidden="true">
-              <span class="admin-progress__bar admin-progress__bar--terra" id="bar-slots" style="width: 0%;"></span>
-            </div>
-            <div class="admin-stat-card__foot">
-              <span class="admin-dot admin-dot--terra" id="dot-slots"></span>
-              <span id="stat-slots-caption">Published for today (IST)</span>
-            </div>
-          </button>
-        </section>
-
-        <!-- TAB 1: ORDERS -->
-        <section id="panel-orders" role="tabpanel" aria-label="Orders">
-          <div class="admin-toolbar">
-            <div class="admin-toolbar__group" id="orders-filter-pills">
-              <button type="button" class="admin-filter-pill is-active" data-status="all">All</button>
-              <button type="button" class="admin-filter-pill" data-status="pending">Pending</button>
-              <button type="button" class="admin-filter-pill" data-status="confirmed">Confirmed</button>
-              <button type="button" class="admin-filter-pill" data-status="preparing">Preparing</button>
-              <button type="button" class="admin-filter-pill" data-status="out_for_delivery">Out for delivery</button>
-              <button type="button" class="admin-filter-pill" data-status="delivered">Delivered</button>
-              <button type="button" class="admin-filter-pill" data-status="cancelled">Cancelled</button>
-            </div>
-            <span class="admin-toolbar__count" id="orders-visible-count">0 orders</span>
+        <!-- Loading Skeleton (shown briefly during initial Supabase fetch) -->
+        <div class="adm-skeleton" id="admin-skeleton" aria-hidden="true" hidden>
+          <div class="adm-skeleton-grid">
+            <div class="adm-skel-card"></div>
+            <div class="adm-skel-card"></div>
+            <div class="adm-skel-card"></div>
+            <div class="adm-skel-card"></div>
           </div>
-          <div class="admin-list" id="orders-list"></div>
-        </section>
+          <div class="adm-skel-block"></div>
+          <div class="adm-skel-block adm-skel-block--tall"></div>
+        </div>
 
-        <!-- TAB 2: TIFFIN PLANS -->
-        <section id="panel-tiffin-plans" role="tabpanel" aria-label="Tiffin Plans" hidden>
-          <div class="admin-toolbar">
-            <div class="admin-toolbar__group" id="plans-filter-pills">
-              <button type="button" class="admin-filter-pill is-active" data-status="all">All</button>
-              <button type="button" class="admin-filter-pill" data-status="pending">Pending</button>
-              <button type="button" class="admin-filter-pill" data-status="active">Active</button>
-              <button type="button" class="admin-filter-pill" data-status="paused">Paused</button>
-              <button type="button" class="admin-filter-pill" data-status="cancelled">Cancelled</button>
-              <button type="button" class="admin-filter-pill" data-status="completed">Completed</button>
-            </div>
-            <span class="admin-toolbar__count" id="plans-visible-count">0 plans</span>
+        <!-- 1. OVERVIEW -->
+        <section id="panel-overview" class="adm-section" role="tabpanel" aria-label="Overview">
+          <div class="adm-kpi-grid">
+            <button type="button" class="adm-kpi-card" data-jump="orders">
+              <span class="adm-kpi-card__label">New orders today</span>
+              <strong class="adm-kpi-card__value" id="kpi-new-today">0</strong>
+              <span class="adm-kpi-card__hint" id="kpi-new-today-hint">From live Supabase orders</span>
+            </button>
+
+            <button type="button" class="adm-kpi-card" data-jump="orders">
+              <span class="adm-kpi-card__label">Orders in progress</span>
+              <strong class="adm-kpi-card__value" id="kpi-in-progress">0</strong>
+              <span class="adm-kpi-card__hint">Confirmed, cooking &amp; out</span>
+            </button>
+
+            <button type="button" class="adm-kpi-card" data-jump="tiffin">
+              <span class="adm-kpi-card__label">Tiffin plans active</span>
+              <strong class="adm-kpi-card__value" id="kpi-active-plans">0</strong>
+              <span class="adm-kpi-card__hint">Pending &amp; active subscriptions</span>
+            </button>
+
+            <button type="button" class="adm-kpi-card" data-jump="tiffin-pause">
+              <span class="adm-kpi-card__label">Pause / skip pending</span>
+              <strong class="adm-kpi-card__value" id="kpi-pending-pauses">0</strong>
+              <span class="adm-kpi-card__hint">Cutoff: 9:00 PM IST day before</span>
+            </button>
           </div>
-          <div class="admin-list" id="plans-list"></div>
-        </section>
 
-        <!-- TAB 3: DISHES -->
-        <section id="panel-dishes" role="tabpanel" aria-label="Dishes" hidden>
-          <div class="admin-toolbar">
-            <div class="admin-toolbar__group admin-toolbar__grow">
-              <div class="admin-search-wrap">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
-                </svg>
-                <input type="search" id="dishes-search" class="admin-input admin-search" placeholder="Search dishes by name, cuisine, or ID..." aria-label="Search dishes" />
+          <div class="adm-card-surface">
+            <div class="adm-section-head">
+              <div>
+                <h2 class="adm-section-title">Needs attention</h2>
+                <p class="adm-section-sub">New orders waiting to be accepted and pending tiffin pause or skip requests.</p>
               </div>
-              <div class="admin-view-toggle" role="group" aria-label="Dishes view mode">
-                <button type="button" class="admin-view-btn is-active" data-dish-view="table" aria-pressed="true">Table</button>
-                <button type="button" class="admin-view-btn" data-dish-view="grid" aria-pressed="false">Cards</button>
+              <button type="button" class="order-btn order-btn--outline order-btn--sm" data-jump="orders">Open Orders Board</button>
+            </div>
+            <div id="attention-list" class="adm-attention-list"></div>
+          </div>
+        </section>
+
+        <!-- 2. ORDERS (KANBAN BOARD) -->
+        <section id="panel-orders" class="adm-section" role="tabpanel" aria-label="Orders" hidden>
+          <div class="adm-inline-note">
+            <span>Drag cards between columns on desktop, or use the <strong>Move to</strong> menu on mobile. Orders waiting longer than <strong>20 minutes</strong> are highlighted in soft terracotta.</span>
+            <button type="button" class="adm-text-btn" id="toggle-cancelled-btn" aria-expanded="false">Show Cancelled (0)</button>
+          </div>
+
+          <div class="adm-kanban-scroll">
+            <div class="adm-kanban" id="kanban-board" aria-label="Orders Kanban board"></div>
+          </div>
+
+          <div class="adm-cancelled-wrap" id="cancelled-orders-wrap" hidden>
+            <h2 class="adm-section-title" style="margin-bottom:0.75rem;">Cancelled Orders</h2>
+            <div class="adm-cancelled-list" id="cancelled-orders-list"></div>
+          </div>
+        </section>
+
+        <!-- 3. TIFFIN PLANS -->
+        <section id="panel-tiffin" class="adm-section" role="tabpanel" aria-label="Tiffin Plans" hidden>
+          <div class="adm-subtabs-row">
+            <div class="adm-subtabs" role="tablist" aria-label="Tiffin sections">
+              <button type="button" class="adm-subtab is-active" data-tiffin-subtab="plans" role="tab" aria-selected="true">All Plans</button>
+              <button type="button" class="adm-subtab" data-tiffin-subtab="pauses" role="tab" aria-selected="false">
+                Pause / Skip Requests <span class="adm-inline-count" id="pause-tab-count">0</span>
+              </button>
+            </div>
+
+            <div class="adm-filter-pills" id="plans-filter-pills">
+              <button type="button" class="adm-filter-pill is-active" data-plan-status="all">All</button>
+              <button type="button" class="adm-filter-pill" data-plan-status="active">Active</button>
+              <button type="button" class="adm-filter-pill" data-plan-status="pending">Pending</button>
+              <button type="button" class="adm-filter-pill" data-plan-status="paused">Paused</button>
+              <button type="button" class="adm-filter-pill" data-plan-status="ended">Ended</button>
+            </div>
+          </div>
+
+          <div id="tiffin-plans-view">
+            <div class="adm-table-card" id="tiffin-table-wrap">
+              <div class="adm-table-scroll">
+                <table class="adm-table">
+                  <thead>
+                    <tr>
+                      <th>Customer</th>
+                      <th>Plan</th>
+                      <th>Slots</th>
+                      <th>Dates</th>
+                      <th>Delivery Address</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tiffin-table-body"></tbody>
+                </table>
               </div>
             </div>
-            <button type="button" class="order-btn order-btn--primary order-btn--sm" id="add-dish-btn">+ Add New Dish</button>
+            <div class="adm-mobile-cards" id="tiffin-mobile-list"></div>
           </div>
-          <div id="dish-editor-container" hidden></div>
-          <div class="admin-table-card" id="dishes-table-wrap">
-            <div class="admin-table-scroll">
-              <table class="admin-table" id="dishes-table">
-                <thead>
-                  <tr>
-                    <th>Dish</th>
-                    <th>Diet &amp; Tags</th>
-                    <th>Quick Price (₹)</th>
-                    <th>Status</th>
-                    <th class="admin-table__actions-col">Actions</th>
-                  </tr>
-                </thead>
-                <tbody id="dishes-table-body"></tbody>
-              </table>
-            </div>
+
+          <div id="tiffin-pauses-view" hidden>
+            <div id="pause-requests-list" class="adm-pause-list"></div>
           </div>
-          <div class="admin-dishes-grid" id="dishes-list" hidden></div>
         </section>
 
-        <!-- TAB 4: DAILY TIFFIN MENU -->
-        <section id="panel-daily-menu" role="tabpanel" aria-label="Daily Tiffin Menu" hidden>
-          <div class="admin-toolbar">
-            <div class="admin-toolbar__group">
-              <label class="admin-label admin-label--inline" for="menu-date-input">Menu Date (IST)</label>
-              <input type="date" id="menu-date-input" class="admin-input admin-date-input" />
-              <button type="button" class="order-btn order-btn--outline order-btn--sm" id="load-menu-date-btn">Load Date</button>
+        <!-- 4. MENU MANAGEMENT -->
+        <section id="panel-menu" class="adm-section" role="tabpanel" aria-label="Menu Management" hidden>
+          <div class="adm-toolbar">
+            <div class="adm-toolbar__left">
+              <span class="adm-toolbar__count" id="menu-count-label">0 dishes</span>
+              <span class="adm-toolbar__note">Changes save directly to Supabase. Use Export to keep a backup file.</span>
             </div>
-            <button type="button" class="order-btn order-btn--primary order-btn--sm" id="copy-prev-menu-btn">Copy Latest Menu to This Date</button>
+            <div class="adm-toolbar__actions">
+              <button type="button" class="order-btn order-btn--outline order-btn--sm" id="export-dishes-btn">Export updated dishes.js</button>
+              <button type="button" class="order-btn order-btn--primary order-btn--sm" id="add-dish-btn">+ Add Dish</button>
+            </div>
           </div>
-          <p class="admin-section-hint" id="daily-menu-hint"></p>
-          <div class="admin-slots-grid" id="daily-menu-slots"></div>
+          <div class="adm-dishes-grid" id="menu-dishes-grid"></div>
+        </section>
+
+        <!-- 5. TODAY'S MENU -->
+        <section id="panel-todays-menu" class="adm-section" role="tabpanel" aria-label="Today's Menu" hidden>
+          <div class="adm-toolbar">
+            <div class="adm-toolbar__left">
+              <label class="adm-label adm-label--inline" for="menu-date-input">Menu Date (IST)</label>
+              <input type="date" id="menu-date-input" class="adm-input adm-input--auto" />
+              <button type="button" class="order-btn order-btn--outline order-btn--sm" id="load-menu-date-btn">Load</button>
+              <button type="button" class="order-btn order-btn--outline order-btn--sm" id="copy-latest-menu-btn">Copy Latest Menu</button>
+            </div>
+            <button type="button" class="order-btn order-btn--outline order-btn--sm" id="export-todays-menu-btn">Export todays-menu.js</button>
+          </div>
+          <p class="adm-section-sub" id="daily-menu-hint" style="margin-bottom:1rem;"></p>
+          <div class="adm-today-grid" id="todays-menu-slots"></div>
+        </section>
+
+        <!-- 6. SETTINGS -->
+        <section id="panel-settings" class="adm-section" role="tabpanel" aria-label="Settings" hidden>
+          <div class="adm-settings-grid">
+            <article class="adm-card-surface">
+              <h2 class="adm-section-title">Admin Account &amp; Security</h2>
+              <p class="adm-section-sub" style="margin-top:0.3rem;">
+                Signed in as <strong id="settings-email">—</strong>. Access is enforced by Supabase Auth and Postgres Row Level Security (<code>public.is_admin()</code>) &mdash; never by a browser-side PIN.
+              </p>
+              <div class="adm-settings-actions">
+                <button type="button" class="order-btn order-btn--primary order-btn--sm" id="settings-lock-btn">Lock &amp; Sign Out</button>
+                <a class="order-btn order-btn--outline order-btn--sm" href="policy.html">View Policy Page</a>
+              </div>
+            </article>
+
+            <article class="adm-card-surface">
+              <h2 class="adm-section-title">Active Delivery &amp; Cutoff Rules</h2>
+              <ul class="adm-rules-list" id="settings-rules-list"></ul>
+              <p class="adm-section-sub" style="margin-top:0.75rem;">Placeholder rules &mdash; update <code>assets/data/delivery.js</code> and your Supabase SQL functions before launch.</p>
+            </article>
+
+            <article class="adm-card-surface adm-settings-full">
+              <h2 class="adm-section-title">Backup Exports</h2>
+              <p class="adm-section-sub" style="margin-top:0.3rem;">
+                Live customer pages load menu data directly from Supabase. These buttons download formatted static JS backup files you can store safely or use as offline fallbacks.
+              </p>
+              <div class="adm-settings-actions">
+                <button type="button" class="order-btn order-btn--outline order-btn--sm" id="settings-export-dishes">Export updated dishes.js</button>
+                <button type="button" class="order-btn order-btn--outline order-btn--sm" id="settings-export-menu">Export todays-menu.js</button>
+              </div>
+            </article>
+          </div>
         </section>
 
       </main>
     </div>
+
+    <!-- Mobile Bottom Tab Bar (< 1024px) -->
+    <nav class="adm-bottom-nav" aria-label="Mobile admin navigation">
+      <button type="button" class="adm-bottom-tab is-active" data-tab="overview" aria-label="Overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" />
+        </svg>
+        <span>Overview</span>
+      </button>
+      <button type="button" class="adm-bottom-tab" data-tab="orders" aria-label="Orders">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" /><path d="M3 6h18" />
+        </svg>
+        <span>Orders</span>
+      </button>
+      <button type="button" class="adm-bottom-tab" data-tab="tiffin" aria-label="Tiffin Plans">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="18" height="18" x="3" y="4" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
+        </svg>
+        <span>Tiffin</span>
+      </button>
+      <button type="button" class="adm-bottom-tab" data-tab="menu" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+        </svg>
+        <span>Menu</span>
+      </button>
+      <button type="button" class="adm-bottom-tab" data-tab="todays-menu" aria-label="Today's Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2" />
+        </svg>
+        <span>Today</span>
+      </button>
+      <button type="button" class="adm-bottom-tab" data-tab="settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2" />
+        </svg>
+        <span>Settings</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- Enhanced Toast Notification -->
-  <div class="admin-toast" id="toast" role="status" aria-live="polite" hidden>
-    <span class="admin-toast__dot" aria-hidden="true"></span>
+  <!-- ORDER DETAIL SIDE DRAWER -->
+  <div class="adm-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="adm-drawer" id="order-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div class="adm-drawer__head">
+      <div>
+        <h2 class="adm-drawer__title" id="drawer-title">Order Details</h2>
+        <p class="adm-drawer__sub" id="drawer-subtitle"></p>
+      </div>
+      <button type="button" class="adm-icon-btn" id="drawer-close-btn" aria-label="Close order details">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="adm-drawer__body" id="drawer-body"></div>
+  </aside>
+
+  <!-- DISH EDIT / ADD MODAL -->
+  <div class="adm-backdrop adm-modal-backdrop" id="dish-modal-backdrop" hidden>
+    <div class="adm-modal" role="dialog" aria-modal="true" aria-labelledby="dish-modal-title">
+      <div class="adm-drawer__head">
+        <h2 class="adm-drawer__title" id="dish-modal-title">Edit Dish</h2>
+        <button type="button" class="adm-icon-btn" id="dish-modal-close" aria-label="Close dish modal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="adm-modal__body" id="dish-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- CONFIRMATION DIALOG (for destructive actions) -->
+  <div class="adm-backdrop adm-modal-backdrop" id="confirm-backdrop" hidden>
+    <div class="adm-modal adm-modal--sm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <h2 class="adm-drawer__title" id="confirm-title">Are you sure?</h2>
+      <p class="adm-section-sub" id="confirm-message" style="margin-top:0.5rem;"></p>
+      <div class="adm-confirm-actions">
+        <button type="button" class="order-btn order-btn--outline order-btn--sm" id="confirm-cancel-btn">Keep it</button>
+        <button type="button" class="order-btn order-btn--primary order-btn--sm adm-btn-destructive" id="confirm-ok-btn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="adm-toast" id="toast" role="status" aria-live="polite" hidden>
+    <span class="adm-toast__dot" aria-hidden="true"></span>
     <span id="toast-text"></span>
   </div>
 
+  <!-- Shared Scripts & Data (Supabase live backend + local photo map & delivery rules) -->
   <script src="assets/js/api-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/auth.js"></script>
+  <script src="assets/data/delivery.js"></script>
+  <script src="assets/data/images.js"></script>
   <script src="assets/js/menu-api.js"></script>
   <script src="assets/js/orders-api.js"></script>
   <script src="assets/js/tiffin-api.js"></script>
-  <script src="admin.js"></script>
+  <script src="assets/js/admin.js"></script>
 </body>
 </html>
