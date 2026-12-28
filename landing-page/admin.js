@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Mom's Magic — Admin Dashboard Logic (admin.js)
+   Mom's Magic — Modern Kitchen Admin Dashboard Logic (admin.js)
    - Protected by Supabase Auth + database-side public.is_admin() + RLS.
    - NEVER trusts localStorage roles or hides buttons as the only guard.
    - Uses textContent / createElement everywhere (zero raw HTML with DB data).
@@ -7,6 +7,25 @@
 
 (function () {
   "use strict";
+
+  const TAB_META = {
+    orders: {
+      title: "Orders",
+      subtitle: "Track incoming Cash on Delivery orders and update fulfillment status."
+    },
+    "tiffin-plans": {
+      title: "Tiffin Plans",
+      subtitle: "Manage active subscriptions, weekday schedules, and pause/skip requests."
+    },
+    dishes: {
+      title: "Dishes",
+      subtitle: "Update dish prices inline, toggle availability, or add new menu items."
+    },
+    "daily-menu": {
+      title: "Daily Tiffin Menu",
+      subtitle: "Publish or copy the 4 daily meal slots for any date (India time)."
+    }
+  };
 
   const ORDER_STATUSES = [
     { value: "pending", label: "Pending" },
@@ -70,7 +89,6 @@
   };
 
   const SLOT_ORDER = ["breakfast", "brunch", "lunch", "dinner"];
-
   const DAY_NAMES = { 0: "Sun", 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat" };
   const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
@@ -82,25 +100,55 @@
   let ordersStatusFilter = "all";
   let plansStatusFilter = "all";
   let dishesSearchTerm = "";
+  let dishViewMode = "table";
   let todayMenuSlotCount = 0;
 
-  /* DOM refs */
-  const gateSection = document.getElementById("admin-gate");
+  /* Gate DOM refs */
+  const gateShell = document.getElementById("admin-gate-shell");
   const gateSpinner = document.getElementById("admin-gate-spinner");
+  const gateIcon = document.getElementById("admin-gate-icon");
   const gateTitle = document.getElementById("admin-gate-title");
   const gateText = document.getElementById("admin-gate-text");
   const gateActions = document.getElementById("admin-gate-actions");
+
+  /* App DOM refs */
   const appEl = document.getElementById("admin-app");
+  const sidebar = document.getElementById("admin-sidebar");
+  const sidebarBackdrop = document.getElementById("admin-sidebar-backdrop");
+  const menuBtn = document.getElementById("admin-menu-btn");
+  const sidebarCloseBtn = document.getElementById("admin-sidebar-close");
+  const pageTitleEl = document.getElementById("admin-page-title");
   const subtitleEl = document.getElementById("admin-subtitle");
+  const istDatePill = document.getElementById("admin-ist-date");
   const refreshBtn = document.getElementById("admin-refresh-btn");
+  const signoutBtn = document.getElementById("admin-signout-btn");
+  const avatarEl = document.getElementById("admin-avatar");
+  const emailEl = document.getElementById("admin-email");
+
+  /* Sidebar badge & KPI refs */
+  const navCountOrders = document.getElementById("nav-count-orders");
+  const navCountPlans = document.getElementById("nav-count-plans");
+  const navCountDishes = document.getElementById("nav-count-dishes");
+  const navCountMenu = document.getElementById("nav-count-menu");
 
   const statPendingOrders = document.getElementById("stat-pending-orders");
+  const statOrdersCaption = document.getElementById("stat-orders-caption");
   const statOpenPlans = document.getElementById("stat-open-plans");
+  const statPlansCaption = document.getElementById("stat-plans-caption");
   const statDishes = document.getElementById("stat-dishes");
+  const statDishesCaption = document.getElementById("stat-dishes-caption");
+  const barDishes = document.getElementById("bar-dishes");
   const statTodaySlots = document.getElementById("stat-today-slots");
+  const statSlotsCaption = document.getElementById("stat-slots-caption");
+  const barSlots = document.getElementById("bar-slots");
 
+  /* Lists & toolbars */
   const ordersListEl = document.getElementById("orders-list");
+  const ordersVisibleCount = document.getElementById("orders-visible-count");
   const plansListEl = document.getElementById("plans-list");
+  const plansVisibleCount = document.getElementById("plans-visible-count");
+  const dishesTableWrap = document.getElementById("dishes-table-wrap");
+  const dishesTableBody = document.getElementById("dishes-table-body");
   const dishesListEl = document.getElementById("dishes-list");
   const dishEditorEl = document.getElementById("dish-editor-container");
   const dishesSearchEl = document.getElementById("dishes-search");
@@ -111,16 +159,41 @@
   const copyPrevMenuBtn = document.getElementById("copy-prev-menu-btn");
   const dailyMenuHint = document.getElementById("daily-menu-hint");
   const dailyMenuSlotsEl = document.getElementById("daily-menu-slots");
-  const toastEl = document.getElementById("toast");
 
+  const toastEl = document.getElementById("toast");
+  const toastTextEl = document.getElementById("toast-text");
   let toastTimer = null;
 
-  function showToast(msg) {
-    if (!toastEl) return;
-    toastEl.textContent = msg;
+  /* ------------------------------------------------------------------------
+     HELPERS
+     ------------------------------------------------------------------------ */
+  function showToast(msg, isError) {
+    if (!toastEl || !toastTextEl) return;
+    toastTextEl.textContent = msg;
+    toastEl.classList.toggle("is-error", Boolean(isError));
     toastEl.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2600);
+    toastTimer = setTimeout(function () {
+      toastEl.hidden = true;
+    }, 2800);
+  }
+
+  function flashSaved(btn, targetEl, labelAfter) {
+    if (btn) {
+      btn.classList.add("admin-btn-saved");
+      btn.textContent = "Saved ✓";
+      setTimeout(function () {
+        btn.classList.remove("admin-btn-saved");
+        btn.textContent = labelAfter || "Save";
+        btn.disabled = false;
+      }, 1150);
+    }
+    if (targetEl) {
+      targetEl.classList.add("is-flash-saved");
+      setTimeout(function () {
+        targetEl.classList.remove("is-flash-saved");
+      }, 1250);
+    }
   }
 
   function getTodayIST() {
@@ -131,6 +204,13 @@
       month: "2-digit",
       day: "2-digit"
     }).format(new Date());
+  }
+
+  function formatDisplayDateIST(isoDate) {
+    if (typeof MomsMagicMenuAPI !== "undefined" && MomsMagicMenuAPI.formatDisplayDateIST) {
+      return MomsMagicMenuAPI.formatDisplayDateIST(isoDate);
+    }
+    return isoDate;
   }
 
   function formatINR(n) {
@@ -190,9 +270,10 @@
   }
 
   function renderGate(opts) {
-    gateSection.hidden = false;
+    gateShell.hidden = false;
     appEl.hidden = true;
     gateSpinner.hidden = !opts.loading;
+    if (gateIcon) gateIcon.hidden = Boolean(opts.loading);
     gateTitle.textContent = opts.title;
     gateText.textContent = opts.text;
     gateActions.innerHTML = "";
@@ -215,6 +296,47 @@
     }
   }
 
+  /* ------------------------------------------------------------------------
+     SIDEBAR & TAB SWITCHING
+     ------------------------------------------------------------------------ */
+  function openSidebar() {
+    if (!sidebar) return;
+    sidebar.classList.add("is-open");
+    if (sidebarBackdrop) sidebarBackdrop.hidden = false;
+    if (menuBtn) menuBtn.setAttribute("aria-expanded", "true");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeSidebar() {
+    if (!sidebar) return;
+    sidebar.classList.remove("is-open");
+    if (sidebarBackdrop) sidebarBackdrop.hidden = true;
+    if (menuBtn) menuBtn.setAttribute("aria-expanded", "false");
+    document.body.style.overflow = "";
+  }
+
+  function switchTab(tab) {
+    const meta = TAB_META[tab] || TAB_META.orders;
+    if (pageTitleEl) pageTitleEl.textContent = meta.title;
+    if (subtitleEl) subtitleEl.textContent = meta.subtitle;
+
+    document.querySelectorAll("[data-tab]").forEach(function (btn) {
+      const active = btn.getAttribute("data-tab") === tab;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+
+    ["orders", "tiffin-plans", "dishes", "daily-menu"].forEach(function (id) {
+      const panel = document.getElementById("panel-" + id);
+      if (panel) panel.hidden = id !== tab;
+    });
+
+    closeSidebar();
+  }
+
+  /* ------------------------------------------------------------------------
+     KPI & SIDEBAR COUNTS
+     ------------------------------------------------------------------------ */
   function updateStats() {
     const pendingOrd = allOrders.filter(function (o) {
       return o.order_status === "pending" || o.order_status === "confirmed";
@@ -222,12 +344,35 @@
     const openPlans = allPlans.filter(function (p) {
       return p.status === "pending" || p.status === "active";
     }).length;
+    const totalDishes = allDishes.length;
     const availDishes = allDishes.filter(function (d) { return d.available; }).length;
+    const dishPct = totalDishes > 0 ? Math.round((availDishes / totalDishes) * 100) : 0;
+    const slotPct = Math.round((todayMenuSlotCount / 4) * 100);
 
     statPendingOrders.textContent = String(pendingOrd);
+    statOrdersCaption.textContent = pendingOrd > 0
+      ? pendingOrd + " awaiting kitchen action"
+      : allOrders.length + " total orders · all caught up";
+
     statOpenPlans.textContent = String(openPlans);
-    statDishes.textContent = availDishes + " / " + allDishes.length;
+    statPlansCaption.textContent = openPlans > 0
+      ? openPlans + " pending or active"
+      : "No open plans right now";
+
+    statDishes.textContent = availDishes + " / " + totalDishes;
+    statDishesCaption.textContent = (totalDishes - availDishes) + " sold out · " + dishPct + "% live";
+    if (barDishes) barDishes.style.width = dishPct + "%";
+
     statTodaySlots.textContent = todayMenuSlotCount + " / 4";
+    statSlotsCaption.textContent = todayMenuSlotCount === 4
+      ? "All 4 slots published"
+      : (4 - todayMenuSlotCount) + " slot(s) left to publish";
+    if (barSlots) barSlots.style.width = slotPct + "%";
+
+    if (navCountOrders) navCountOrders.textContent = String(pendingOrd || allOrders.length);
+    if (navCountPlans) navCountPlans.textContent = String(openPlans || allPlans.length);
+    if (navCountDishes) navCountDishes.textContent = String(totalDishes);
+    if (navCountMenu) navCountMenu.textContent = todayMenuSlotCount + "/4";
   }
 
   /* ------------------------------------------------------------------------
@@ -238,8 +383,12 @@
       ? allOrders
       : allOrders.filter(function (o) { return o.order_status === ordersStatusFilter; });
 
+    if (ordersVisibleCount) {
+      ordersVisibleCount.textContent = filtered.length + (filtered.length === 1 ? " order" : " orders");
+    }
+
     if (filtered.length === 0) {
-      renderEmptyState(ordersListEl, "No orders found", "Try switching the status filter or refreshing.");
+      renderEmptyState(ordersListEl, "No orders match this filter", "Switch to 'All' or press Refresh to check for new orders.");
       return;
     }
 
@@ -255,11 +404,12 @@
         " · " + (order.customer_email || "") +
         " · " + (order.customer_phone || "")
       ));
-      const badge = el("span", "history-item__status history-item__status--" + String(order.order_status || "pending"),
-        MomsMagicOrdersAPI.formatStatusLabel(order.order_status)
-      );
+
+      const statusKey = String(order.order_status || "pending");
       const rightWrap = el("div", "admin-toolbar__group");
-      rightWrap.appendChild(badge);
+      rightWrap.appendChild(el("span", "admin-status-badge admin-status-badge--" + statusKey,
+        MomsMagicOrdersAPI.formatStatusLabel(statusKey)
+      ));
       rightWrap.appendChild(el("span", "admin-card__price", formatINR(order.total_amount)));
       head.appendChild(titleWrap);
       head.appendChild(rightWrap);
@@ -292,7 +442,7 @@
       const paySel = buildSelect(PAYMENT_STATUSES, order.payment_status, "Payment status for " + order.order_code);
       payWrap.appendChild(paySel);
 
-      const saveBtn = el("button", "order-btn order-btn--primary order-btn--sm", "Save");
+      const saveBtn = el("button", "order-btn order-btn--primary order-btn--sm", "Update Order");
       saveBtn.type = "button";
       const errEl = el("p", "admin-error");
       errEl.hidden = true;
@@ -310,13 +460,15 @@
           order.order_status = statusSel.value;
           order.payment_status = paySel.value;
           updateStats();
-          renderOrders();
+          flashSaved(saveBtn, card, "Update Order");
           showToast("Updated " + (order.order_code || "order"));
+          setTimeout(renderOrders, 650);
         } catch (err) {
           errEl.textContent = (err && err.message) || "Failed to update order.";
           errEl.hidden = false;
           saveBtn.disabled = false;
-          saveBtn.textContent = "Save";
+          saveBtn.textContent = "Update Order";
+          showToast("Could not update order", true);
         }
       });
 
@@ -337,8 +489,12 @@
       ? allPlans
       : allPlans.filter(function (p) { return p.status === plansStatusFilter; });
 
+    if (plansVisibleCount) {
+      plansVisibleCount.textContent = filtered.length + (filtered.length === 1 ? " plan" : " plans");
+    }
+
     if (filtered.length === 0) {
-      renderEmptyState(plansListEl, "No tiffin plans found", "Try switching the status filter or refreshing.");
+      renderEmptyState(plansListEl, "No tiffin plans match this filter", "Switch to 'All' or press Refresh.");
       return;
     }
 
@@ -357,15 +513,10 @@
       ));
 
       const sKey = String(plan.status || "pending");
-      const badgeCls = sKey === "active"
-        ? "admin-status-active"
-        : sKey === "paused"
-          ? "admin-status-paused"
-          : sKey === "completed"
-            ? "admin-status-completed"
-            : "history-item__status--" + sKey;
       const rightWrap = el("div", "admin-toolbar__group");
-      rightWrap.appendChild(el("span", "history-item__status " + badgeCls, MomsMagicTiffinAPI.formatPlanStatusLabel(sKey)));
+      rightWrap.appendChild(el("span", "admin-status-badge admin-status-badge--" + sKey,
+        MomsMagicTiffinAPI.formatPlanStatusLabel(sKey)
+      ));
       rightWrap.appendChild(el("span", "admin-card__price", formatINR(plan.total_price)));
       head.appendChild(titleWrap);
       head.appendChild(rightWrap);
@@ -389,9 +540,12 @@
       ));
 
       if (plan.pause_from && plan.pause_to) {
-        card.appendChild(el("p", "history-item__pause-note",
-          "Pause request: " + plan.pause_from + " to " + plan.pause_to + " (" + (plan.pause_status || "none") + ")"
+        const pauseBadge = el("p", "admin-card__meta");
+        pauseBadge.style.marginTop = "0.45rem";
+        pauseBadge.appendChild(el("span", "admin-status-badge admin-status-badge--paused",
+          "Pause: " + plan.pause_from + " → " + plan.pause_to + " (" + (plan.pause_status || "none") + ")"
         ));
+        card.appendChild(pauseBadge);
       }
 
       const controls = el("div", "admin-card__controls");
@@ -411,7 +565,7 @@
       const paySel = buildSelect(PAYMENT_STATUSES, plan.payment_status, "Payment status");
       payWrap.appendChild(paySel);
 
-      const saveBtn = el("button", "order-btn order-btn--primary order-btn--sm", "Save");
+      const saveBtn = el("button", "order-btn order-btn--primary order-btn--sm", "Update Plan");
       saveBtn.type = "button";
       const errEl = el("p", "admin-error");
       errEl.hidden = true;
@@ -434,13 +588,15 @@
           plan.pause_status = pauseSel.value;
           plan.payment_status = paySel.value;
           updateStats();
-          renderPlans();
+          flashSaved(saveBtn, card, "Update Plan");
           showToast("Updated " + (plan.plan_code || "tiffin plan"));
+          setTimeout(renderPlans, 650);
         } catch (err) {
           errEl.textContent = (err && err.message) || "Failed to update plan.";
           errEl.hidden = false;
           saveBtn.disabled = false;
-          saveBtn.textContent = "Save";
+          saveBtn.textContent = "Update Plan";
+          showToast("Could not update plan", true);
         }
       });
 
@@ -455,7 +611,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     TAB 3: DISHES (add, edit, toggle available/featured, delete)
+     TAB 3: DISHES (Table + Card Grid views, inline Quick Price, full CRUD)
      ------------------------------------------------------------------------ */
   function openDishEditor(existing) {
     const isEdit = Boolean(existing);
@@ -611,11 +767,59 @@
         errEl.hidden = false;
         submitBtn.disabled = false;
         submitBtn.textContent = isEdit ? "Save Changes" : "Create Dish";
+        showToast("Could not save dish", true);
       }
     });
 
     dishEditorEl.appendChild(form);
     form.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function makeQuickPriceControl(dish, rowOrCard) {
+    const wrap = el("div", "admin-quick-price");
+    wrap.appendChild(el("span", "admin-quick-price__prefix", "₹"));
+    const input = el("input", "admin-input admin-quick-price__input");
+    input.type = "number";
+    input.min = "0";
+    input.step = "1";
+    input.value = String(dish.price);
+    input.setAttribute("aria-label", "Price for " + dish.name);
+
+    const savePriceBtn = el("button", "order-btn order-btn--outline order-btn--sm", "Save");
+    savePriceBtn.type = "button";
+    savePriceBtn.hidden = true;
+
+    input.addEventListener("input", function () {
+      const changed = Math.round(Number(input.value)) !== Number(dish.price);
+      savePriceBtn.hidden = !changed;
+    });
+
+    savePriceBtn.addEventListener("click", async function () {
+      const nextPrice = Math.round(Number(input.value));
+      if (isNaN(nextPrice) || nextPrice < 0) {
+        showToast("Enter a valid price", true);
+        return;
+      }
+      savePriceBtn.disabled = true;
+      savePriceBtn.textContent = "...";
+      try {
+        const { error } = await client.from("dishes").update({ price: nextPrice }).eq("id", dish.id);
+        if (error) throw error;
+        dish.price = nextPrice;
+        input.value = String(nextPrice);
+        flashSaved(savePriceBtn, rowOrCard, "Save");
+        setTimeout(function () { savePriceBtn.hidden = true; }, 1200);
+        showToast(dish.name + " price updated to " + formatINR(nextPrice));
+      } catch (err) {
+        showToast((err && err.message) || "Price update failed", true);
+        savePriceBtn.disabled = false;
+        savePriceBtn.textContent = "Save";
+      }
+    });
+
+    wrap.appendChild(input);
+    wrap.appendChild(savePriceBtn);
+    return wrap;
   }
 
   function renderDishes() {
@@ -630,11 +834,100 @@
           );
         });
 
+    const isTable = dishViewMode === "table";
+    if (dishesTableWrap) dishesTableWrap.hidden = !isTable || filtered.length === 0;
+    if (dishesListEl) dishesListEl.hidden = isTable || filtered.length === 0;
+
     if (filtered.length === 0) {
-      renderEmptyState(dishesListEl, "No dishes match", "Try clearing the search or adding a new dish.");
+      if (dishesListEl) {
+        dishesListEl.hidden = false;
+        renderEmptyState(dishesListEl, "No dishes match your search", "Clear the search box or click + Add New Dish.");
+      }
+      if (dishesTableBody) dishesTableBody.innerHTML = "";
       return;
     }
 
+    if (isTable && dishesTableBody) {
+      dishesTableBody.innerHTML = "";
+      filtered.forEach(function (dish) {
+        const tr = document.createElement("tr");
+
+        const tdDish = document.createElement("td");
+        tdDish.appendChild(el("div", "admin-dish-cell__name", dish.name));
+        tdDish.appendChild(el("div", "admin-dish-cell__sub", dish.cuisine + " · " + dish.meal_type));
+
+        const tdTags = document.createElement("td");
+        const tagWrap = el("div", "admin-dish-badges");
+        tagWrap.appendChild(el("span", "admin-pill-tag " + (dish.diet_type === "veg" ? "admin-pill-tag--veg" : "admin-pill-tag--nonveg"), dish.diet_type === "veg" ? "Pure Veg" : "Non-Veg"));
+        if (dish.featured) tagWrap.appendChild(el("span", "admin-pill-tag admin-pill-tag--featured", "Featured"));
+        tdTags.appendChild(tagWrap);
+
+        const tdPrice = document.createElement("td");
+        tdPrice.appendChild(makeQuickPriceControl(dish, tr));
+
+        const tdStatus = document.createElement("td");
+        tdStatus.appendChild(el("span", "admin-status-badge " + (dish.available ? "admin-status-badge--available" : "admin-status-badge--soldout"), dish.available ? "Available" : "Sold out"));
+
+        const tdAct = document.createElement("td");
+        tdAct.className = "admin-table__actions-col";
+        const actWrap = el("div", "admin-row-actions");
+
+        const toggleBtn = el("button", "order-btn order-btn--outline order-btn--sm", dish.available ? "Sold Out" : "Available");
+        toggleBtn.type = "button";
+        toggleBtn.addEventListener("click", async function () {
+          toggleBtn.disabled = true;
+          try {
+            const next = !dish.available;
+            const { error } = await client.from("dishes").update({ available: next }).eq("id", dish.id);
+            if (error) throw error;
+            dish.available = next;
+            updateStats();
+            renderDishes();
+            showToast(dish.name + (next ? " marked Available" : " marked Sold out"));
+          } catch (err) {
+            showToast((err && err.message) || "Could not update availability.", true);
+            toggleBtn.disabled = false;
+          }
+        });
+
+        const editBtn = el("button", "order-btn order-btn--outline order-btn--sm", "Edit");
+        editBtn.type = "button";
+        editBtn.addEventListener("click", function () { openDishEditor(dish); });
+
+        const delBtn = el("button", "order-btn order-btn--outline order-btn--sm admin-btn-danger", "Delete");
+        delBtn.type = "button";
+        delBtn.addEventListener("click", async function () {
+          if (!window.confirm("Delete \"" + dish.name + "\" from the menu?")) return;
+          delBtn.disabled = true;
+          try {
+            const { error } = await client.from("dishes").delete().eq("id", dish.id);
+            if (error) throw error;
+            allDishes = allDishes.filter(function (d) { return d.id !== dish.id; });
+            updateStats();
+            renderDishes();
+            showToast("Deleted " + dish.name);
+          } catch (err) {
+            showToast((err && err.message) || "Could not delete dish.", true);
+            delBtn.disabled = false;
+          }
+        });
+
+        actWrap.appendChild(toggleBtn);
+        actWrap.appendChild(editBtn);
+        actWrap.appendChild(delBtn);
+        tdAct.appendChild(actWrap);
+
+        tr.appendChild(tdDish);
+        tr.appendChild(tdTags);
+        tr.appendChild(tdPrice);
+        tr.appendChild(tdStatus);
+        tr.appendChild(tdAct);
+        dishesTableBody.appendChild(tr);
+      });
+      return;
+    }
+
+    /* Card Grid View */
     dishesListEl.innerHTML = "";
     filtered.forEach(function (dish) {
       const card = el("article", "admin-card admin-dish-card");
@@ -642,18 +935,17 @@
       const head = el("div", "admin-card__head");
       const titleWrap = el("div");
       titleWrap.appendChild(el("h3", "admin-card__title", dish.name));
-      titleWrap.appendChild(el("p", "admin-card__meta", dish.cuisine + " · " + dish.meal_type + " · " + dish.id));
+      titleWrap.appendChild(el("p", "admin-card__meta", dish.cuisine + " · " + dish.meal_type));
       head.appendChild(titleWrap);
-      head.appendChild(el("span", "admin-card__price", formatINR(dish.price)));
+      head.appendChild(el("span", "admin-status-badge " + (dish.available ? "admin-status-badge--available" : "admin-status-badge--soldout"), dish.available ? "Available" : "Sold out"));
       card.appendChild(head);
 
       const badges = el("div", "admin-dish-badges");
-      badges.appendChild(el("span", "admin-pill-tag " + (dish.diet_type === "veg" ? "admin-pill-tag--veg" : "admin-pill-tag--nonveg"), dish.diet_type === "veg" ? "Veg" : "Non-Veg"));
-      badges.appendChild(el("span", "admin-pill-tag " + (dish.available ? "admin-pill-tag--veg" : "admin-pill-tag--soldout"), dish.available ? "Available" : "Sold out"));
-      if (dish.featured) {
-        badges.appendChild(el("span", "admin-pill-tag admin-pill-tag--featured", "Featured"));
-      }
+      badges.appendChild(el("span", "admin-pill-tag " + (dish.diet_type === "veg" ? "admin-pill-tag--veg" : "admin-pill-tag--nonveg"), dish.diet_type === "veg" ? "Pure Veg" : "Non-Veg"));
+      if (dish.featured) badges.appendChild(el("span", "admin-pill-tag admin-pill-tag--featured", "Featured"));
       card.appendChild(badges);
+
+      card.appendChild(makeQuickPriceControl(dish, card));
 
       const controls = el("div", "admin-card__controls");
 
@@ -670,7 +962,7 @@
           renderDishes();
           showToast(dish.name + (next ? " marked Available" : " marked Sold out"));
         } catch (err) {
-          showToast((err && err.message) || "Could not update availability.");
+          showToast((err && err.message) || "Could not update availability.", true);
           toggleAvailBtn.disabled = false;
         }
       });
@@ -692,7 +984,7 @@
           renderDishes();
           showToast("Deleted " + dish.name);
         } catch (err) {
-          showToast((err && err.message) || "Could not delete dish.");
+          showToast((err && err.message) || "Could not delete dish.", true);
           delBtn.disabled = false;
         }
       });
@@ -736,8 +1028,8 @@
 
     const publishedCount = (rows || []).filter(function (r) { return r.active; }).length;
     dailyMenuHint.textContent = publishedCount > 0
-      ? publishedCount + " active slot(s) published for " + dateStr + "."
-      : "No slots published yet for " + dateStr + ". Edit the slots below and click Publish Slot.";
+      ? publishedCount + " active slot(s) published for " + formatDisplayDateIST(dateStr) + "."
+      : "No slots published yet for " + formatDisplayDateIST(dateStr) + ". Use 'Copy Latest Menu to This Date' or fill the slots below.";
 
     dailyMenuSlotsEl.innerHTML = "";
 
@@ -747,12 +1039,12 @@
 
       const card = el("article", "admin-card");
       const head = el("div", "admin-card__head");
-      head.appendChild(el("h3", "admin-card__title", def.title + " (" + slotKey + ")"));
-      head.appendChild(el("span", "admin-pill-tag " + (existing && existing.active ? "admin-pill-tag--veg" : ""), existing ? (existing.active ? "Published" : "Hidden") : "Not set"));
+      head.appendChild(el("h3", "admin-card__title", def.title));
+      const statusCls = existing && existing.active ? "admin-status-badge--available" : (existing ? "admin-status-badge--soldout" : "admin-status-badge--completed");
+      head.appendChild(el("span", "admin-status-badge " + statusCls, existing ? (existing.active ? "Published" : "Hidden") : "Not set"));
       card.appendChild(head);
 
       const grid = el("div", "admin-form-grid");
-
       const titleIn = Object.assign(el("input", "admin-input"), { type: "text", value: existing ? existing.title : def.title });
       const partnerIn = Object.assign(el("input", "admin-input"), { type: "text", value: existing ? (existing.partner_label || "Home chef partner") : "Home chef partner" });
       const priceIn = Object.assign(el("input", "admin-input"), { type: "number", min: "0", value: String(existing ? existing.base_price : def.base_price) });
@@ -794,15 +1086,14 @@
 
       const errEl = el("p", "admin-error");
       errEl.hidden = true;
-      const saveBtn = el("button", "order-btn order-btn--primary order-btn--sm", existing ? "Update Slot" : "Publish Slot");
+      const saveLabel = existing ? "Update Slot" : "Publish Slot";
+      const saveBtn = el("button", "order-btn order-btn--primary order-btn--sm", saveLabel);
       saveBtn.type = "button";
       const actions = el("div", "admin-form-actions");
       actions.appendChild(saveBtn);
 
       saveBtn.addEventListener("click", async function () {
         errEl.hidden = true;
-        const parsedItems = parseItemsTextarea(itemsIn.value);
-        const delivSlots = slotsIn.value.split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
         const payload = {
           menu_date: dateStr,
           slot: slotKey,
@@ -810,8 +1101,8 @@
           partner_label: partnerIn.value.trim() || "Home chef partner",
           base_price: Math.max(0, Math.round(Number(priceIn.value) || 0)),
           default_roti_count: Math.min(6, Math.max(0, Math.round(Number(rotiIn.value) || 0))),
-          items: parsedItems,
-          delivery_slots: delivSlots,
+          items: parseItemsTextarea(itemsIn.value),
+          delivery_slots: slotsIn.value.split("\n").map(function (l) { return l.trim(); }).filter(Boolean),
           image_key: (existing && existing.image_key) || def.image_key,
           image_query: (existing && existing.image_query) || def.image_query,
           active: activeCb.checked,
@@ -825,13 +1116,15 @@
             .from("daily_tiffin_menus")
             .upsert(payload, { onConflict: "menu_date,slot" });
           if (error) throw error;
-          await loadDailyMenuForDate(dateStr);
-          showToast(def.title + " saved for " + dateStr);
+          flashSaved(saveBtn, card, "Update Slot");
+          showToast(def.title + " saved for " + formatDisplayDateIST(dateStr));
+          setTimeout(function () { loadDailyMenuForDate(dateStr); }, 650);
         } catch (err) {
           errEl.textContent = (err && err.message) || "Failed to save slot.";
           errEl.hidden = false;
           saveBtn.disabled = false;
-          saveBtn.textContent = existing ? "Update Slot" : "Publish Slot";
+          saveBtn.textContent = saveLabel;
+          showToast("Could not save slot", true);
         }
       });
 
@@ -842,7 +1135,7 @@
   }
 
   async function loadDailyMenuForDate(dateStr) {
-    dailyMenuHint.textContent = "Loading menu for " + dateStr + "...";
+    dailyMenuHint.textContent = "Loading menu for " + formatDisplayDateIST(dateStr) + "...";
     try {
       const { data, error } = await client
         .from("daily_tiffin_menus")
@@ -864,11 +1157,12 @@
      ------------------------------------------------------------------------ */
   async function loadAllData() {
     const today = getTodayIST();
+    if (istDatePill) istDatePill.textContent = formatDisplayDateIST(today) + " (IST)";
     if (menuDateInput && !menuDateInput.value) menuDateInput.value = today;
     const selectedMenuDate = (menuDateInput && menuDateInput.value) || today;
 
     refreshBtn.disabled = true;
-    refreshBtn.textContent = "Refreshing...";
+    refreshBtn.classList.add("is-loading");
     try {
       const [ordersRes, plansRes, dishesRes, todayMenuRes] = await Promise.all([
         client.from("orders").select("*, order_items ( dish_name, quantity, unit_total_price, line_total_price )").order("created_at", { ascending: false }).limit(100),
@@ -898,10 +1192,10 @@
         await loadDailyMenuForDate(selectedMenuDate);
       }
     } catch (err) {
-      showToast((err && err.message) || "Error loading admin data.");
+      showToast((err && err.message) || "Error loading admin data.", true);
     } finally {
       refreshBtn.disabled = false;
-      refreshBtn.textContent = "Refresh Data";
+      refreshBtn.classList.remove("is-loading");
     }
   }
 
@@ -910,18 +1204,43 @@
      ------------------------------------------------------------------------ */
   document.querySelectorAll("[data-tab]").forEach(function (btn) {
     btn.addEventListener("click", function () {
-      const tab = btn.getAttribute("data-tab");
-      document.querySelectorAll("[data-tab]").forEach(function (other) {
-        const active = other === btn;
-        other.classList.toggle("is-active", active);
-        other.setAttribute("aria-selected", String(active));
-      });
-      ["orders", "tiffin-plans", "dishes", "daily-menu"].forEach(function (id) {
-        const panel = document.getElementById("panel-" + id);
-        if (panel) panel.hidden = id !== tab;
-      });
+      switchTab(btn.getAttribute("data-tab"));
     });
   });
+
+  document.querySelectorAll("[data-jump]").forEach(function (card) {
+    card.addEventListener("click", function () {
+      switchTab(card.getAttribute("data-jump"));
+    });
+  });
+
+  document.querySelectorAll("[data-dish-view]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      dishViewMode = btn.getAttribute("data-dish-view") || "table";
+      document.querySelectorAll("[data-dish-view]").forEach(function (o) {
+        const active = o === btn;
+        o.classList.toggle("is-active", active);
+        o.setAttribute("aria-pressed", String(active));
+      });
+      renderDishes();
+    });
+  });
+
+  if (menuBtn) menuBtn.addEventListener("click", openSidebar);
+  if (sidebarCloseBtn) sidebarCloseBtn.addEventListener("click", closeSidebar);
+  if (sidebarBackdrop) sidebarBackdrop.addEventListener("click", closeSidebar);
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && sidebar && sidebar.classList.contains("is-open")) {
+      closeSidebar();
+    }
+  });
+
+  if (signoutBtn) {
+    signoutBtn.addEventListener("click", function () {
+      if (typeof logout === "function") logout();
+    });
+  }
 
   document.querySelectorAll("#orders-filter-pills [data-status]").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -978,7 +1297,7 @@
           .maybeSingle();
         if (lErr) throw lErr;
         if (!latestRow || !latestRow.menu_date) {
-          showToast("No previous menu found to copy.");
+          showToast("No previous menu found to copy.", true);
           return;
         }
         const { data: srcRows, error: sErr } = await client
@@ -1004,7 +1323,7 @@
           };
         });
         if (copies.length === 0) {
-          showToast("No slots found to copy.");
+          showToast("No slots found to copy.", true);
           return;
         }
         const { error: upErr } = await client
@@ -1014,7 +1333,7 @@
         await loadDailyMenuForDate(targetDate);
         showToast("Copied " + copies.length + " slot(s) from " + latestRow.menu_date);
       } catch (err) {
-        showToast((err && err.message) || "Could not copy previous menu.");
+        showToast((err && err.message) || "Could not copy previous menu.", true);
       } finally {
         copyPrevMenuBtn.disabled = false;
         copyPrevMenuBtn.textContent = "Copy Latest Menu to This Date";
@@ -1026,13 +1345,6 @@
      INITIALIZE WITH SERVER-SIDE ADMIN ROLE CHECK
      ------------------------------------------------------------------------ */
   async function boot() {
-    if (typeof initAuthNav === "function") {
-      initAuthNav({
-        authButtonsSelector: ".order-nav__actions .order-btn",
-        containerSelector: ".order-nav__actions"
-      });
-    }
-
     client = typeof getSupabaseClient === "function" ? getSupabaseClient() : null;
     if (!client) {
       renderGate({
@@ -1051,7 +1363,7 @@
       renderGate({
         loading: false,
         title: "Admin sign-in required",
-        text: "Please sign in with your Mom's Magic admin account to access this dashboard.",
+        text: "Please sign in with your Mom's Magic admin account to open the kitchen dashboard.",
         actions: [
           { label: "Sign In", href: "login.html?next=admin.html", className: "order-btn order-btn--primary order-btn--sm" },
           { label: "Back to Store", href: "order.html", className: "order-btn order-btn--outline order-btn--sm" }
@@ -1080,10 +1392,15 @@
       return;
     }
 
-    gateSection.hidden = true;
+    gateShell.hidden = true;
     appEl.hidden = false;
-    if (subtitleEl) {
-      subtitleEl.textContent = "Signed in as admin: " + session.user.email;
+    if (emailEl) emailEl.textContent = session.user.email || "";
+    if (avatarEl && typeof getInitials === "function") {
+      avatarEl.textContent = getInitials(
+        (session.user.user_metadata && (session.user.user_metadata.name || session.user.user_metadata.full_name)) ||
+        session.user.email ||
+        "A"
+      );
     }
     await loadAllData();
   }
