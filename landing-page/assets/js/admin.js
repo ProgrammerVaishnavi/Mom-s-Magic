@@ -1349,17 +1349,18 @@
     if (!session || !session.user) {
       $("admin-gate-spinner").hidden = true; $("admin-gate-icon").hidden = false;
       $("admin-gate-title").textContent = "Admin sign-in required";
-      $("admin-gate-text").textContent = "Sign in with your Mom's Magic admin account to access the kitchen dashboard.";
+      $("admin-gate-text").textContent = "Sign in with your Mom's Magic admin account, or sign up first with your admin email and approve it in Supabase.";
       $("admin-gate-actions").hidden = false;
-      $("admin-gate-actions").appendChild(Object.assign(el("a", "adm-btn adm-btn--primary", "Sign In"), { href: "login.html?next=admin.html" }));
-      $("admin-gate-actions").appendChild(Object.assign(el("a", "adm-btn adm-btn--outline", "Back to Store"), { href: "order.html" }));
+      $("admin-gate-actions").appendChild(Object.assign(el("a", "adm-btn adm-btn--primary", "Admin Sign In"), { href: "login.html?next=admin.html" }));
+      $("admin-gate-actions").appendChild(Object.assign(el("a", "adm-btn adm-btn--outline", "Admin Sign Up"), { href: "signup.html?next=admin.html" }));
+      $("admin-gate-actions").appendChild(Object.assign(el("a", "adm-btn adm-btn--ghost", "Back to Store"), { href: "order.html" }));
       return;
     }
     const { data: isAdmin, error: roleErr } = await client.rpc("is_admin");
     if (roleErr || isAdmin !== true) {
       $("admin-gate-spinner").hidden = true; $("admin-gate-icon").hidden = false;
       $("admin-gate-title").textContent = "Access denied";
-      $("admin-gate-text").textContent = "Your account (" + session.user.email + ") does not have admin permission in Supabase.";
+      $("admin-gate-text").textContent = "Your account (" + session.user.email + ") does not have admin permission yet. If you just signed up with your admin email, promote it once in Supabase SQL Editor (set role = 'admin').";
       $("admin-gate-actions").hidden = false;
       $("admin-gate-actions").appendChild(Object.assign(el("a", "adm-btn adm-btn--primary", "Back to Store"), { href: "order.html" }));
       const lo = el("button", "adm-btn adm-btn--outline", "Logout"); lo.type = "button";
