@@ -37,7 +37,7 @@
 | 7 | **MEDIUM** | `vercel.json` lacked `CSP`, `HSTS`, and `COOP` | **Fixed locally** (tested against Supabase HTTPS/WSS, Render, Web3Forms, Fonts, `blob:`/`data:` uploads, `'self'` video) |
 | 8 | **MEDIUM** | `backend/server.js` lacked stricter write rate limit, plain-object body guard & `no-store` | **Fixed locally** (`writeLimiter`: `15/min/IP`) |
 | 9 | **LOW** | Empty `landing-page/.env.local` (`0` bytes) inside publish directory | **Removed** (verified `0` bytes & unused; root `.env.local` intact) |
-| 10 | **MEDIUM** | Direct Supabase RPC abuse bypassing Express | **Documented & proposed** in unexecuted `007_rpc_abuse_hardening_proposal.sql` |
+| 10 | **MEDIUM** | Direct Supabase RPC abuse bypassing Express | **Documented & proposed** in unexecuted `supabase/proposals/007_rpc_abuse_hardening_proposal.sql` (isolated outside `supabase/migrations/`!) |
 
 ---
 
@@ -66,7 +66,7 @@ node scripts/test-auth-security.js --live   # adds read-only live Render + Supab
 
 - **Current state:** `place_order` and `create_tiffin_subscription` allow `anon` so guests can check out without logging in. Pricing, quantities, item availability, and IST dates are all validated server-side in Postgres.
 - **Risk:** Because browsers can invoke Supabase RPCs directly, an attacker can bypass Express's `writeLimiter` and submit fake guest COD orders or tiffin plans.
-- **Review of [007_rpc_abuse_hardening_proposal.sql](supabase/migrations/007_rpc_abuse_hardening_proposal.sql) *(NOT executed)*:**
+- **Review of [007_rpc_abuse_hardening_proposal.sql](supabase/proposals/007_rpc_abuse_hardening_proposal.sql) *(NOT executed; moved to `supabase/proposals/` so auto-migration runners cannot pick it up)*:**
   - `public.is_admin_mfa()` checks `public.is_admin()` AND `auth.jwt() ->> 'aal' = 'aal2'`. **Safe to keep dormant** — do NOT wire into RLS policies until the admin account has enrolled TOTP MFA, or the owner would lock themselves out.
   - `public.check_recent_order_limit()` is properly revoked from `public, anon, authenticated` (only callable from `security definer` RPCs).
   - **Minor note before ever applying `007`:** `idx_tiffin_email_created` is included, so add a matching `check_recent_tiffin_limit()` helper if you also want per-email throttling on `create_tiffin_subscription`.

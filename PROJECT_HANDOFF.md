@@ -263,7 +263,7 @@ Defined in `landing-page/assets/data/delivery.js` and mirrored in SQL (`004`/`00
 1. **Push pending local commits** (`0a03b70`, `c566520`, `c3bcf36`, plus Phase 1 wrap-up) to GitHub once approved so Vercel & Render deploy the auth/CSP/API hardening.
 2. **Verify post-push deployment** (Vercel headers/hero video/dishes/Google login + Render `/health`).
 3. **Complete manual authenticated tests** (email/password login vs Google independence, `login.html?reset=1` reset email, normal-customer `admin.html` denial + role-escalation error, admin cross-tab sign-out lock, and 2-customer RLS isolation).
-4. **Run SQL migration `006_admin_dashboard_upgrades.sql`** in Supabase SQL Editor if you want live `menu-images` Storage uploads (do NOT run proposed `007` unless reviewed).
+4. **Run SQL migration `006_admin_dashboard_upgrades.sql`** in Supabase SQL Editor if you want live `menu-images` Storage uploads (do NOT run proposed `supabase/proposals/007_rpc_abuse_hardening_proposal.sql` unless reviewed).
 5. **Deferred until commercial launch:** Custom SMTP, custom domain, paid always-on hosting, strict nonce CSP, CAPTCHA, admin MFA enforcement, Web3Forms domain lock, and online payments.
 
 **MEDIUM PRIORITY (Testing & Verification):**
