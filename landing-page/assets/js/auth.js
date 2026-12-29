@@ -22,7 +22,8 @@
     "order.html",
     "explore.html",
     "tiffin.html",
-    "admin.html"
+    "admin.html",
+    "login.html"
   ]);
 
   let _supabaseClient = null;
@@ -30,22 +31,80 @@
   let _authListenerBound = false;
 
   /**
-   * Returns a safe same-origin relative page target (blocks open redirects).
+   * Returns a safe same-origin relative page target (strictly blocks open redirects,
+   * backslashes, protocol-relative URLs, control characters, and path traversal).
    */
   function getSafeReturnUrl(rawNext, fallbackPage) {
     const fallback = fallbackPage || "index.html";
     if (!rawNext || typeof rawNext !== "string") return fallback;
     const trimmed = rawNext.trim();
-    if (/^[a-z]+:/i.test(trimmed) || trimmed.startsWith("//")) return fallback;
-    const filePart = trimmed.split("?")[0].split("#")[0].replace(/^\/+/, "");
+    if (
+      !trimmed ||
+      trimmed.includes("\\") ||
+      trimmed.includes("..") ||
+      /[\u0000-\u001f\u007f]/.test(trimmed) ||
+      /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ||
+      trimmed.startsWith("//")
+    ) {
+      return fallback;
+    }
+    const stripped = trimmed.replace(/^\/+/, "");
+    const filePart = stripped.split("?")[0].split("#")[0];
     if (!ALLOWED_RETURN_PAGES.has(filePart)) return fallback;
-    return trimmed.replace(/^\/+/, "");
+
+    try {
+      const probe = new URL(stripped, global.location.origin + "/");
+      if (probe.origin !== global.location.origin) return fallback;
+    } catch {
+      return fallback;
+    }
+    return stripped;
+  }
+
+  /**
+   * Maps raw Supabase / OAuth error strings into clear, user-friendly messages.
+   */
+  function formatAuthError(err, fallback) {
+    const raw = (err && (err.message || err.error_description)) ? String(err.message || err.error_description) : "";
+    const low = raw.toLowerCase();
+    if (low.includes("invalid login credentials")) return "Incorrect email or password. Please try again.";
+    if (low.includes("email not confirmed")) return "Please verify your email address before logging in.";
+    if (low.includes("already registered") || low.includes("user already exists")) return "An account with this email already exists. Try logging in instead.";
+    if (low.includes("rate limit") || low.includes("too many requests") || low.includes("over_email_send_rate_limit")) return "Too many attempts right now. Please wait a minute and try again.";
+    if (low.includes("access_denied")) return "Sign-in was cancelled before completion.";
+    if (low.includes("weak password") || low.includes("password should be")) return "Please choose a stronger password (at least 8 characters).";
+    if (low.includes("redirect") && low.includes("not allowed")) return "Redirect URL is not allowed in authentication settings. Please contact support.";
+    return raw || fallback || "Authentication failed. Please try again.";
+  }
+
+  /**
+   * Reads OAuth error details returned in the query string or URL hash (read-only).
+   */
+  function getOAuthErrorFromUrl() {
+    try {
+      const qParams = new URLSearchParams(global.location.search || "");
+      const hParams = new URLSearchParams((global.location.hash || "").replace(/^#/, ""));
+      const errCode = qParams.get("error") || hParams.get("error") || "";
+      const errDesc = qParams.get("error_description") || hParams.get("error_description") || "";
+      if (!errCode && !errDesc) return null;
+      return formatAuthError({ message: errDesc || errCode }, "Could not complete sign-in.");
+    } catch {
+      return null;
+    }
   }
 
   function getAbsoluteRedirectUrl(relativePage) {
     const safePage = getSafeReturnUrl(relativePage, "index.html");
-    const base = global.location.href.replace(/[^/]*([?#].*)?$/, "");
-    return base + safePage;
+    const baseHref = global.location.href.replace(/[^/]*([?#].*)?$/, "");
+    try {
+      const resolved = new URL(safePage, baseHref);
+      if (resolved.origin !== global.location.origin) {
+        return global.location.origin + "/index.html";
+      }
+      return resolved.href;
+    } catch {
+      return global.location.origin + "/index.html";
+    }
   }
 
   /**
@@ -735,6 +794,8 @@
   global.getSupabaseClient = getSupabaseClient;
   global.syncAuthSession = syncAuthSession;
   global.getSafeReturnUrl = getSafeReturnUrl;
+  global.formatAuthError = formatAuthError;
+  global.getOAuthErrorFromUrl = getOAuthErrorFromUrl;
   global.signUpWithEmail = signUpWithEmail;
   global.signInWithEmail = signInWithEmail;
   global.resendVerificationEmail = resendVerificationEmail;
@@ -760,6 +821,8 @@
     getSupabaseClient: getSupabaseClient,
     syncAuthSession: syncAuthSession,
     getSafeReturnUrl: getSafeReturnUrl,
+    formatAuthError: formatAuthError,
+    getOAuthErrorFromUrl: getOAuthErrorFromUrl,
     signUpWithEmail: signUpWithEmail,
     signInWithEmail: signInWithEmail,
     resendVerificationEmail: resendVerificationEmail,

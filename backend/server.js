@@ -57,7 +57,9 @@ function getTodayIST() {
    Security, CORS & Rate Limiting
    -------------------------------------------------------------------------- */
 app.set("trust proxy", 1);
-app.use(helmet());
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
 app.use(express.json({ limit: "100kb" }));
 
 app.use(
@@ -87,6 +89,19 @@ app.use(
     message: { error: "Too many requests. Please try again in a minute." }
   })
 );
+
+// Stricter rate limit for order/tiffin creation routes to curb automated spam
+const writeLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many submissions. Please wait a minute and try again." }
+});
+
+function isPlainObject(val) {
+  return Boolean(val) && typeof val === "object" && !Array.isArray(val);
+}
 
 /* --------------------------------------------------------------------------
    Health Check (used by Render)
@@ -170,15 +185,19 @@ app.get("/api/tiffin/today", async (req, res, next) => {
 /* --------------------------------------------------------------------------
    Orders & Tiffin Subscriptions (server-side pricing via Postgres RPCs)
    -------------------------------------------------------------------------- */
-app.post("/api/orders", async (req, res, next) => {
+app.post("/api/orders", writeLimiter, async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
   try {
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ error: "Invalid order payload." });
+    }
     const supabase = getSupabaseForRequest(req);
     if (!supabase) {
       return res.status(503).json({ error: "Ordering service is not configured yet." });
     }
 
     const { data, error } = await supabase.rpc("place_order", {
-      p_payload: req.body || {}
+      p_payload: req.body
     });
 
     if (error) {
@@ -191,15 +210,19 @@ app.post("/api/orders", async (req, res, next) => {
   }
 });
 
-app.post("/api/tiffin/subscriptions", async (req, res, next) => {
+app.post("/api/tiffin/subscriptions", writeLimiter, async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
   try {
+    if (!isPlainObject(req.body)) {
+      return res.status(400).json({ error: "Invalid tiffin subscription payload." });
+    }
     const supabase = getSupabaseForRequest(req);
     if (!supabase) {
       return res.status(503).json({ error: "Tiffin subscription service is not configured yet." });
     }
 
     const { data, error } = await supabase.rpc("create_tiffin_subscription", {
-      p_payload: req.body || {}
+      p_payload: req.body
     });
 
     if (error) {

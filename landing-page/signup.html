@@ -335,6 +335,11 @@
         statusMsg.classList.add("is-visible");
       }
 
+      const oauthErr = typeof getOAuthErrorFromUrl === "function" ? getOAuthErrorFromUrl() : null;
+      if (oauthErr) {
+        showStatus(oauthErr, true);
+      }
+
       if (googleBtn) {
         googleBtn.addEventListener("click", async function () {
           statusMsg.classList.remove("is-visible", "is-error");
@@ -345,7 +350,8 @@
 
           const res = await signInWithGoogle(nextUrl);
           if (res.error) {
-            showStatus(res.error.message || "Could not start Google sign-up.", true);
+            const msg = typeof formatAuthError === "function" ? formatAuthError(res.error, "Could not start Google sign-up.") : (res.error.message || "Could not start Google sign-up.");
+            showStatus(msg, true);
             googleBtn.disabled = false;
             labelEl.textContent = original;
           }
@@ -438,7 +444,8 @@
         });
 
         if (res.error) {
-          showStatus(res.error.message || "Could not create your account. Please try again.", true);
+          const msg = typeof formatAuthError === "function" ? formatAuthError(res.error, "Could not create your account. Please try again.") : (res.error.message || "Could not create your account. Please try again.");
+          showStatus(msg, true);
           submitBtn.disabled = false;
           submitBtn.textContent = "Create Account";
           return;

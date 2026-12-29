@@ -1386,6 +1386,41 @@
     $("admin-gate-shell").hidden = true;
     $("admin-app").hidden = false;
 
+    // Immediately lock the admin UI if the session expires or user logs out elsewhere
+    client.auth.onAuthStateChange(function (event, nextSession) {
+      if (event === "SIGNED_OUT" || !nextSession || !nextSession.user) {
+        $("admin-app").hidden = true;
+        $("admin-gate-shell").hidden = false;
+        $("admin-gate-spinner").hidden = true;
+        $("admin-gate-icon").hidden = false;
+        $("admin-gate-title").textContent = "Session ended";
+        $("admin-gate-text").textContent = "Your admin session has expired or signed out. Please sign in again.";
+        $("admin-gate-actions").innerHTML = "";
+        $("admin-gate-actions").hidden = false;
+        $("admin-gate-actions").appendChild(Object.assign(el("a", "adm-btn adm-btn--primary", "Admin Sign In"), { href: "login.html?next=admin.html" }));
+        $("admin-gate-actions").appendChild(Object.assign(el("a", "adm-btn adm-btn--outline", "Back to Store"), { href: "order.html" }));
+      }
+    });
+
+    // Optional read-only MFA status check (does not block access before MFA is enrolled)
+    try {
+      if (client.auth.mfa && typeof client.auth.mfa.getAuthenticatorAssuranceLevel === "function") {
+        const { data: aal } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aal && $("set-storage-status")) {
+          const mfaLine = el("li", "", aal.currentLevel === "aal2"
+            ? "Admin MFA: Enabled and verified for this session (AAL2)."
+            : "Admin MFA: Not active for this session (recommended before launch — see PHASE_1_SECURITY_REPORT.md).");
+          const rulesUl = $("set-storage-status").parentNode;
+          if (rulesUl && !document.getElementById("set-mfa-status")) {
+            mfaLine.id = "set-mfa-status";
+            rulesUl.appendChild(mfaLine);
+          }
+        }
+      }
+    } catch {
+      // Ignore optional MFA status check errors
+    }
+
     await detectCapabilities();
     await loadAllData(true);
   }

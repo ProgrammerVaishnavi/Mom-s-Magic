@@ -380,6 +380,11 @@
         showPanel("new-password");
       }
 
+      const oauthErr = typeof getOAuthErrorFromUrl === "function" ? getOAuthErrorFromUrl() : null;
+      if (oauthErr) {
+        showStatus(statusMsg, oauthErr, true);
+      }
+
       window.addEventListener("momsMagicPasswordRecovery", function () {
         showPanel("new-password");
       });
@@ -394,7 +399,8 @@
 
           const res = await signInWithGoogle(nextUrl);
           if (res.error) {
-            showStatus(statusMsg, res.error.message || "Could not start Google sign-in.", true);
+            const msg = typeof formatAuthError === "function" ? formatAuthError(res.error, "Could not start Google sign-in.") : (res.error.message || "Could not start Google sign-in.");
+            showStatus(statusMsg, msg, true);
             googleBtn.disabled = false;
             labelEl.textContent = original;
           }
@@ -459,9 +465,10 @@
 
         const res = await signInWithEmail(emailValue, passwordValue);
         if (res.error) {
-          const msg = res.error.message || "Invalid email or password.";
+          const rawMsg = res.error.message || "";
+          const msg = typeof formatAuthError === "function" ? formatAuthError(res.error, "Invalid email or password.") : (rawMsg || "Invalid email or password.");
           showStatus(statusMsg, msg, true);
-          if (/confirm|verify/i.test(msg)) {
+          if (/confirm|verify/i.test(rawMsg)) {
             resendVerifyBtn.hidden = false;
           }
           loginSubmitBtn.disabled = false;

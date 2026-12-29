@@ -1,6 +1,6 @@
 # Mom's Magic — Complete Project Handoff & Architecture Guide
 
-> **Last updated:** 2026-12-29 · **Latest Git commit:** `0a03b70` on `main` (`origin/main` synced through `a25076c`; `0a03b70` is local, ready to push).
+> **Last updated:** 2026-12-29 · **Phase 1 Security Hardening report:** [PHASE_1_SECURITY_REPORT.md](PHASE_1_SECURITY_REPORT.md) (code fixes complete locally; NOT pushed yet; manual Google secret rotation & Supabase Site URL update still required).
 > **Purpose of this file:** Give any AI assistant or developer a complete, self-contained picture of the entire **Mom's Magic** codebase (frontend, Express backend, Supabase database, RLS, RPCs, Storage, Auth, Admin panel, deployments, business rules, security posture, known issues, and exact next steps) — **without exposing any secrets, passwords, private keys, or OAuth secrets.**
 
 ---
