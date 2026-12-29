@@ -1,6 +1,6 @@
 # Mom's Magic — Complete Project Handoff & Architecture Guide
 
-> **Last updated:** 2026-12-29 · **Phase 1 Security Hardening report:** [PHASE_1_SECURITY_REPORT.md](PHASE_1_SECURITY_REPORT.md) (code fixes complete locally; NOT pushed yet; manual Google secret rotation & Supabase Site URL update still required).
+> **Last updated:** 2026-12-29 · **Phase 1 Security Hardening:** [PHASE_1_SECURITY_REPORT.md](PHASE_1_SECURITY_REPORT.md) — **ready for college/portfolio demo** (`53/53` automated tests passed; Google secret rotated & live Google login verified; empty `landing-page/.env.local` removed; local commits awaiting push approval). Custom SMTP, custom domain, and paid hosting are deferred until commercial launch.
 > **Purpose of this file:** Give any AI assistant or developer a complete, self-contained picture of the entire **Mom's Magic** codebase (frontend, Express backend, Supabase database, RLS, RPCs, Storage, Auth, Admin panel, deployments, business rules, security posture, known issues, and exact next steps) — **without exposing any secrets, passwords, private keys, or OAuth secrets.**
 
 ---
@@ -260,12 +260,11 @@ Defined in `landing-page/assets/data/delivery.js` and mirrored in SQL (`004`/`00
 ## 11. Known Pending Items & Security Actions (Guide Next AI Here)
 
 **HIGH PRIORITY (Owner Dashboard Actions):**
-1. **Rotate Google OAuth Client Secret** in Google Cloud Console (an earlier screenshot exposed the active secret ending in `BOio` in chat history), paste the new secret in Supabase → Providers → Google, and delete both old secrets.
-2. **Update Supabase URL Configuration** (fix Google login redirecting to `http://localhost:8080/landing-page`): set **Site URL** to `https://mom-s-magic-landing-page.vercel.app` and add `https://mom-s-magic-landing-page.vercel.app/**` + `http://localhost:8080/**` to **Redirect URLs**.
-3. **Add `https://mom-s-magic-landing-page.vercel.app`** to **Google Cloud → Authorized JavaScript origins**.
-4. **Push latest local commit (`0a03b70`)** to GitHub (`git push origin main`) so the new **Admin Sign Up** button deploys on Vercel.
-5. **Run SQL migrations** [005_tiffin_cutoff_guard.sql](supabase/migrations/005_tiffin_cutoff_guard.sql) and [006_admin_dashboard_upgrades.sql](supabase/migrations/006_admin_dashboard_upgrades.sql) in Supabase SQL Editor (enables `menu-images` Storage uploads, prep time/serving size, cancel reasons, draft/portions/2 extra daily slots, and 9 PM cutoff on subscription creation).
-6. **Move `landing-page/.env.local`** out of `landing-page/` to the project root (or outside the repo) so a local Vercel CLI deploy can never pick it up.
+1. **Push pending local commits** (`0a03b70`, `c566520`, `c3bcf36`, plus Phase 1 wrap-up) to GitHub once approved so Vercel & Render deploy the auth/CSP/API hardening.
+2. **Verify post-push deployment** (Vercel headers/hero video/dishes/Google login + Render `/health`).
+3. **Complete manual authenticated tests** (email/password login vs Google independence, `login.html?reset=1` reset email, normal-customer `admin.html` denial + role-escalation error, admin cross-tab sign-out lock, and 2-customer RLS isolation).
+4. **Run SQL migration `006_admin_dashboard_upgrades.sql`** in Supabase SQL Editor if you want live `menu-images` Storage uploads (do NOT run proposed `007` unless reviewed).
+5. **Deferred until commercial launch:** Custom SMTP, custom domain, paid always-on hosting, strict nonce CSP, CAPTCHA, admin MFA enforcement, Web3Forms domain lock, and online payments.
 
 **MEDIUM PRIORITY (Testing & Verification):**
 7. **Complete authenticated end-to-end tests** (untested by AI because no test credentials were used):
