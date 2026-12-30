@@ -1176,6 +1176,11 @@
 
   checkoutToggleBtn.addEventListener("click", function () {
     if (cart.length === 0) return;
+    if (!loadUser()) {
+      saveCart();
+      window.location.href = "login.html?next=explore.html";
+      return;
+    }
     checkoutForm.hidden = false;
     orderConfirmation.hidden = true;
     prefillCheckoutFromUser();
@@ -1217,6 +1222,11 @@
     if (!valid || isPlacingOrder) return;
 
     const currentUser = loadUser();
+    if (!currentUser) {
+      saveCart();
+      window.location.href = "login.html?next=explore.html";
+      return;
+    }
     const submitBtn = document.getElementById("checkout-submit-btn");
     const submitError = document.getElementById("checkout-submit-error");
     if (submitError) submitError.textContent = "";
@@ -1393,7 +1403,12 @@
       return;
     }
 
-    applyCatalogToUI(typeof DISHES !== "undefined" ? DISHES : [], thaliOptions);
+    // Never fall back to legacy sample dishes when DB loader is unavailable
+    menuDishes = [];
+    emptyStateEl.hidden = true;
+    if (exploreGridEl) {
+      exploreGridEl.textContent = "Menu service is unavailable right now. Please refresh the page.";
+    }
   }
 
   renderCategoryTabs();

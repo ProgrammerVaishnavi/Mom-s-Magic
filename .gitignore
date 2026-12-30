@@ -8,9 +8,12 @@ client_secret_*.json
 *.pem
 *.key
 
-# Archives & backups
+# Archives & backups (NEVER commit database backups)
 *.zip
 *.tar.gz
+*.dump
+moms-magic-backups/
+.moms-magic-backups/
 
 # OS & editor files
 .DS_Store

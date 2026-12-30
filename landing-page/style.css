@@ -310,17 +310,17 @@ button:focus-visible {
   border-bottom: 1px solid rgba(255, 237, 231, 0.1);
 }
 
-.site-nav--solid {
+.site-nav.site-nav--solid {
   position: relative;
   padding: 1.125rem 1.25rem;
 }
 
-.site-nav--solid .site-nav__brand,
-.site-nav--solid .site-nav__link {
+.site-nav.site-nav--solid .site-nav__brand,
+.site-nav.site-nav--solid .site-nav__link {
   text-shadow: none;
 }
 
-.site-nav--solid .btn--nav-outline {
+.site-nav.site-nav--solid .btn--nav-outline {
   background-color: transparent;
   text-shadow: none;
 }

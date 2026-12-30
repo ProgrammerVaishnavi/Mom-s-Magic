@@ -4,7 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
+  <meta name="description" content="Owner-only kitchen administration dashboard for Mom's Magic." />
   <title>Mom's Magic — Kitchen Admin Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -214,8 +216,8 @@
             <div class="adm-kpi"><span class="adm-kpi__label">Pending Orders</span><strong class="adm-kpi__val" id="kpi-pending">0</strong><span class="adm-kpi__sub"><span class="adm-dot adm-dot--amber"></span>Awaiting action</span></div>
             <div class="adm-kpi"><span class="adm-kpi__label">Confirmed Orders</span><strong class="adm-kpi__val" id="kpi-confirmed">0</strong><span class="adm-kpi__sub"><span class="adm-dot adm-dot--terra"></span>Ready for kitchen</span></div>
             <div class="adm-kpi"><span class="adm-kpi__label">Preparing Orders</span><strong class="adm-kpi__val" id="kpi-preparing">0</strong><span class="adm-kpi__sub"><span class="adm-dot adm-dot--blue"></span>In progress</span></div>
-            <div class="adm-kpi"><span class="adm-kpi__label">Delivered Orders</span><strong class="adm-kpi__val" id="kpi-delivered">0</strong><span class="adm-kpi__sub"><span class="adm-dot adm-dot--sage"></span>Completed</span></div>
-            <div class="adm-kpi adm-kpi--accent"><span class="adm-kpi__label">Today's Revenue</span><strong class="adm-kpi__val" id="kpi-revenue">₹0</strong><span class="adm-kpi__sub">Non-cancelled orders</span></div>
+            <div class="adm-kpi"><span class="adm-kpi__label">Delivered Orders</span><strong class="adm-kpi__val" id="kpi-delivered">0</strong><span class="adm-kpi__sub" id="kpi-cancelled-sub"><span class="adm-dot adm-dot--sage"></span>Cancelled: 0</span></div>
+            <div class="adm-kpi adm-kpi--accent"><span class="adm-kpi__label">Collected COD (Today)</span><strong class="adm-kpi__val" id="kpi-revenue">₹0</strong><span class="adm-kpi__sub" id="kpi-revenue-sub">Pending: ₹0</span></div>
             <div class="adm-kpi"><span class="adm-kpi__label">Active Tiffin Plans</span><strong class="adm-kpi__val" id="kpi-active-tiffin">0</strong><span class="adm-kpi__sub"><span class="adm-dot adm-dot--sage"></span>Active &amp; pending</span></div>
           </div>
 
@@ -230,7 +232,7 @@
 
             <article class="adm-card">
               <div class="adm-card__head">
-                <div><h2 class="adm-card__title">Revenue Trend</h2><p class="adm-card__sub">Last 7 days non-cancelled (IST)</p></div>
+                <div><h2 class="adm-card__title">Collected COD Trend</h2><p class="adm-card__sub">Last 7 days paid COD (IST)</p></div>
                 <span class="adm-badge adm-badge--sage" id="chart-revenue-total">₹0</span>
               </div>
               <div class="adm-chart-box" id="chart-revenue"></div>

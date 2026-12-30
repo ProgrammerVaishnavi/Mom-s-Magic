@@ -383,6 +383,15 @@
     container.appendChild(svg);
   }
 
+  const ORDER_TRANSITIONS = {
+    pending: ["confirmed", "preparing", "cancelled"],
+    confirmed: ["preparing", "out_for_delivery", "cancelled"],
+    preparing: ["out_for_delivery", "delivered", "cancelled"],
+    out_for_delivery: ["delivered"],
+    delivered: [],
+    cancelled: []
+  };
+
   /* ------------------------------------------------------------------------
      1. OVERVIEW & NOTIFICATIONS
      ------------------------------------------------------------------------ */
@@ -393,17 +402,31 @@
     const confirmed = allOrders.filter(function (o) { return o.order_status === "confirmed"; });
     const preparing = allOrders.filter(function (o) { return o.order_status === "preparing"; });
     const delivered = allOrders.filter(function (o) { return o.order_status === "delivered"; });
-    const todayRevenue = todayOrders.filter(function (o) { return o.order_status !== "cancelled"; }).reduce(function (s, o) { return s + (Number(o.total_amount) || 0); }, 0);
+    const cancelled = allOrders.filter(function (o) { return o.order_status === "cancelled"; });
+    // Show ONLY actually collected COD (`payment_status === 'paid'`) as collected revenue — never unpaid orders
+    const todayCollectedOrderCOD = todayOrders
+      .filter(function (o) { return o.payment_status === "paid" && o.order_status !== "cancelled"; })
+      .reduce(function (s, o) { return s + (Number(o.total_amount) || 0); }, 0);
+    const todayPendingOrderCOD = todayOrders
+      .filter(function (o) { return o.payment_status !== "paid" && o.order_status !== "cancelled"; })
+      .reduce(function (s, o) { return s + (Number(o.total_amount) || 0); }, 0);
+    const tiffinCollectedTotal = allPlans.reduce(function (s, p) { return s + (Number(p.amount_collected) || 0); }, 0);
     const activeTiffin = allPlans.filter(function (p) { return p.status === "active" || p.status === "pending"; });
     const pendingPauses = allPlans.filter(function (p) { return p.pause_status === "requested"; });
-    const todaySlots = allMenuRows.filter(function (r) { return r.menu_date === today && r.active; });
+    const todaySlots = allMenuRows.filter(function (r) { return r.menu_date === today && r.active && (!r.status || r.status === "published"); });
 
     $("kpi-total-today").textContent = String(todayOrders.length);
     $("kpi-pending").textContent = String(pending.length);
     $("kpi-confirmed").textContent = String(confirmed.length);
     $("kpi-preparing").textContent = String(preparing.length);
     $("kpi-delivered").textContent = String(delivered.length);
-    $("kpi-revenue").textContent = formatINR(todayRevenue);
+    if ($("kpi-cancelled-sub")) $("kpi-cancelled-sub").textContent = "Cancelled: " + cancelled.length;
+    $("kpi-revenue").textContent = formatINR(todayCollectedOrderCOD);
+    if ($("kpi-revenue-sub")) {
+      $("kpi-revenue-sub").textContent =
+        "Pending: " + formatINR(todayPendingOrderCOD) +
+        (tiffinCollectedTotal > 0 ? " · Tiffin collected: " + formatINR(tiffinCollectedTotal) : "");
+    }
     $("kpi-active-tiffin").textContent = String(activeTiffin.length);
 
     $("nav-badge-orders").textContent = String(pending.length);
@@ -435,14 +458,14 @@
       });
     }
 
-    // 7-day charts (real DB values)
+    // 7-day charts (real DB values: collected paid COD ONLY)
     const days = [];
     for (let i = 6; i >= 0; i--) days.push(addDaysISO(today, -i));
     const ordPts = days.map(function (d) {
       return { label: fmtShortDay(d).split(" ")[0], value: allOrders.filter(function (o) { return isoDateIST(o.created_at) === d; }).length };
     });
     const revPts = days.map(function (d) {
-      return { label: fmtShortDay(d).split(" ")[0], value: allOrders.filter(function (o) { return isoDateIST(o.created_at) === d && o.order_status !== "cancelled"; }).reduce(function (s, o) { return s + (Number(o.total_amount) || 0); }, 0) };
+      return { label: fmtShortDay(d).split(" ")[0], value: allOrders.filter(function (o) { return isoDateIST(o.created_at) === d && o.payment_status === "paid" && o.order_status !== "cancelled"; }).reduce(function (s, o) { return s + (Number(o.total_amount) || 0); }, 0) };
     });
     $("chart-orders-total").textContent = ordPts.reduce(function (s, p) { return s + p.value; }, 0) + " total";
     $("chart-revenue-total").textContent = formatINR(revPts.reduce(function (s, p) { return s + p.value; }, 0));
@@ -531,6 +554,19 @@
      2. ORDERS KANBAN & DETAIL DRAWER
      ------------------------------------------------------------------------ */
   async function saveOrderUpdate(order, patch) {
+    if (patch.order_status) {
+      const from = String(order.order_status || "pending");
+      const to = String(patch.order_status);
+      if (from === to) {
+        showToast("Order is already " + orderStatusLabel(to) + ".", true);
+        return false;
+      }
+      const allowed = ORDER_TRANSITIONS[from] || [];
+      if (!allowed.includes(to)) {
+        showToast("Invalid status transition: " + orderStatusLabel(from) + " → " + orderStatusLabel(to) + ".", true);
+        return false;
+      }
+    }
     const { error } = await client.from("orders").update(patch).eq("id", order.id);
     if (error) { showToast(error.message || "Update failed", true); return false; }
     Object.assign(order, patch);
@@ -654,13 +690,14 @@
     const actBox = el("div", "adm-card");
     actBox.appendChild(el("p", "adm-label", "Quick Actions"));
     const btns = el("div", "adm-btn-row");
+    const allowedNext = ORDER_TRANSITIONS[o.order_status] || [];
     [
       ["confirmed", "Accept / Confirm", "adm-btn--primary"],
       ["preparing", "Start Preparing", "adm-btn--outline"],
       ["out_for_delivery", "Out for Delivery", "adm-btn--outline"],
       ["delivered", "Mark Delivered", "adm-btn--sage"]
     ].forEach(function (pair) {
-      if (o.order_status === pair[0] || o.order_status === "cancelled") return;
+      if (!allowedNext.includes(pair[0])) return;
       const b = el("button", "adm-btn adm-btn--sm " + pair[2], pair[1]);
       b.type = "button";
       b.addEventListener("click", async function () {
@@ -761,13 +798,38 @@
   }
 
   async function decidePause(p, decision) {
-    const patch = { pause_status: decision };
-    if (decision === "approved") patch.status = "paused";
-    const { error } = await client.from("tiffin_subscriptions").update(patch).eq("id", p.id);
+    if (decision === "approved") {
+      // Use server-side RPC from migration 008 so skipped service days extend end date atomically once
+      const { data, error } = await client.rpc("approve_tiffin_pause", { p_subscription_id: p.id });
+      if (error) {
+        const msg = /PGRST202|could not find the function/i.test(error.message || "")
+          ? "Apply migration 008 to enable atomic pause approval and end-date extension."
+          : (error.message || "Could not approve pause request.");
+        showToast(msg, true);
+        return;
+      }
+      p.pause_status = (data && data.pause_status) || "approved";
+      if (data && data.extended_days != null) p.extended_days = data.extended_days;
+      if (data && data.extended_end_date) p.extended_end_date = data.extended_end_date;
+      renderOverviewAndNotifs(); renderTiffin();
+      showToast(
+        "Pause approved" +
+        (data && data.skipped_service_days != null
+          ? " — extended by " + data.skipped_service_days + " day(s) to " + fmtDate(data.extended_end_date)
+          : "")
+      );
+      return;
+    }
+
+    const { error } = await client
+      .from("tiffin_subscriptions")
+      .update({ pause_status: "rejected" })
+      .eq("id", p.id)
+      .eq("pause_status", "requested");
     if (error) { showToast(error.message || "Update failed", true); return; }
-    Object.assign(p, patch);
+    p.pause_status = "rejected";
     renderOverviewAndNotifs(); renderTiffin();
-    showToast("Pause request " + decision);
+    showToast("Pause request declined");
   }
 
   function openTiffinDrawer(p) {
@@ -776,8 +838,14 @@
     const body = $("drawer-body"); body.innerHTML = "";
 
     const info = el("div", "adm-card");
-    info.appendChild(el("p", "adm-label", "Schedule & Delivery"));
+    const infoHead = el("div", "adm-card__head");
+    infoHead.appendChild(el("p", "adm-label", "Schedule & Delivery"));
+    infoHead.appendChild(el("span", "adm-badge " + statusBadgeClass(p.status), String(p.status || "pending").charAt(0).toUpperCase() + String(p.status || "pending").slice(1)));
+    info.appendChild(infoHead);
     info.appendChild(el("p", "adm-card__sub", "Start: " + fmtDate(p.start_date) + " · " + p.scheduled_days + " scheduled day(s)"));
+    if (p.extended_days > 0 || p.extended_end_date) {
+      info.appendChild(el("p", "adm-card__sub", "Pause extension: +" + (p.extended_days || 0) + " service day(s)" + (p.extended_end_date ? " (ends " + fmtDate(p.extended_end_date) + ")" : "") + " — no extra charge"));
+    }
     info.appendChild(el("p", "adm-card__sub", "Time: " + (p.delivery_time || "TBC") + " · Address: " + (p.delivery_address || "")));
     body.appendChild(info);
 
@@ -788,12 +856,94 @@
       ul.appendChild(el("li", "", (s.title || s.slot) + " (" + s.roti_count + " " + s.roti_type + ", " + s.spice_level + (s.salad ? ", salad" : "") + (s.achar_id && s.achar_id !== "none" ? ", " + s.achar_id + " achar" : "") + ") — " + formatINR(s.slot_total)));
     });
     meals.appendChild(ul);
-    meals.appendChild(el("p", "adm-card__sub", "Per day: " + formatINR(p.per_day_price) + " · Total: " + formatINR(p.total_price) + " (COD · " + p.payment_status + ")"));
+    meals.appendChild(el("p", "adm-card__sub", "Agreed per day: " + formatINR(p.per_day_price) + " · Plan total: " + formatINR(p.total_price) + " (COD · " + p.payment_status + ")"));
     body.appendChild(meals);
+
+    // COD Delivery Progress & Settlement (uses migration 008 server-side RPC)
+    const isSettled = Boolean(p.settled_at) || p.status === "cancelled" || p.status === "completed";
+    const codCard = el("div", "adm-card");
+    codCard.appendChild(el("p", "adm-label", "COD Delivery & Settlement"));
+    const deliveredNow = Number(p.delivered_days) || 0;
+    const collectedNow = Number(p.amount_collected) || 0;
+    const liveExpected = (Number(p.per_day_price) || 0) * deliveredNow;
+    const settlementVal = p.settlement_amount != null ? Number(p.settlement_amount) : liveExpected;
+    const balanceVal = p.balance_due != null ? Number(p.balance_due) : (settlementVal - collectedNow);
+    const balLabel = balanceVal < 0
+      ? "Credit / refund owed: " + formatINR(Math.abs(balanceVal))
+      : balanceVal > 0
+        ? "Balance due: " + formatINR(balanceVal)
+        : "Settled (₹0 balance)";
+    codCard.appendChild(el("p", "adm-card__sub",
+      "Delivered: " + deliveredNow + " / " + (p.scheduled_days || 1) + " day(s) · Collected: " + formatINR(collectedNow) +
+      " · " + (p.settlement_amount != null ? "Final settlement: " : "Accrued to date: ") + formatINR(settlementVal)
+    ));
+    const balBadge = el("span", "adm-badge " + (balanceVal < 0 ? "adm-badge--blue" : balanceVal > 0 ? "adm-badge--amber" : "adm-badge--sage"), balLabel);
+    codCard.appendChild(balBadge);
+
+    if (!isSettled) {
+      const codGrid = el("div", "adm-form-grid"); codGrid.style.marginTop = "0.75rem";
+      const dWrap = el("div"); dWrap.appendChild(el("label", "adm-label", "Delivered Days"));
+      const dIn = Object.assign(el("input", "adm-input"), { type: "number", min: "0", max: String(p.scheduled_days || 1), value: String(deliveredNow) });
+      dWrap.appendChild(dIn);
+      const cWrap = el("div"); cWrap.appendChild(el("label", "adm-label", "Collected COD (₹)"));
+      const cIn = Object.assign(el("input", "adm-input"), { type: "number", min: "0", value: String(collectedNow) });
+      cWrap.appendChild(cIn);
+      codGrid.appendChild(dWrap); codGrid.appendChild(cWrap);
+      codCard.appendChild(codGrid);
+
+      const codSave = el("button", "adm-btn adm-btn--sage adm-btn--sm", "Save Progress & COD");
+      codSave.type = "button"; codSave.style.marginTop = "0.7rem";
+      codSave.addEventListener("click", async function () {
+        const dVal = Math.round(Number(dIn.value));
+        const cVal = Math.round(Number(cIn.value));
+        if (isNaN(dVal) || dVal < 0 || dVal > (Number(p.scheduled_days) || 1)) {
+          showToast("Delivered days must be between 0 and " + (p.scheduled_days || 1) + ".", true); return;
+        }
+        if (isNaN(cVal) || cVal < 0) {
+          showToast("Collected amount must be 0 or more.", true); return;
+        }
+        codSave.disabled = true; codSave.textContent = "Saving...";
+        const { data, error } = await client.rpc("record_tiffin_delivery_progress", {
+          p_subscription_id: p.id,
+          p_delivered_days: dVal,
+          p_amount_collected: cVal
+        });
+        codSave.disabled = false; codSave.textContent = "Save Progress & COD";
+        if (error) {
+          const msg = /PGRST202|could not find the function/i.test(error.message || "")
+            ? "Apply migration 008 to enable delivery progress & COD tracking."
+            : (error.message || "Could not save progress.");
+          showToast(msg, true); return;
+        }
+        p.delivered_days = data.delivered_days;
+        p.amount_collected = data.amount_collected;
+        renderTiffin();
+        openTiffinDrawer(p);
+        showToast("COD progress saved");
+      });
+      codCard.appendChild(codSave);
+    } else {
+      codCard.appendChild(el("p", "adm-card__sub", "Locked — plan is " + p.status + (p.settled_at ? " and settled." : ".")));
+    }
+    body.appendChild(codCard);
+
+    if (p.pause_status === "requested") {
+      const pCard = el("div", "adm-card");
+      pCard.appendChild(el("p", "adm-label", "Pending Pause Request"));
+      pCard.appendChild(el("p", "adm-card__sub", fmtDate(p.pause_from) + " → " + fmtDate(p.pause_to) + " (approved skipped days extend end date at ₹0 extra)"));
+      const pRow = el("div", "adm-btn-row"); pRow.style.marginTop = "0.6rem";
+      const pAp = el("button", "adm-btn adm-btn--sage adm-btn--sm", "Approve Pause"); pAp.type = "button";
+      const pDn = el("button", "adm-btn adm-btn--outline adm-btn--sm adm-btn--danger", "Decline"); pDn.type = "button";
+      pAp.addEventListener("click", async function () { await decidePause(p, "approved"); openTiffinDrawer(p); });
+      pDn.addEventListener("click", async function () { await decidePause(p, "rejected"); openTiffinDrawer(p); });
+      pRow.appendChild(pAp); pRow.appendChild(pDn); pCard.appendChild(pRow);
+      body.appendChild(pCard);
+    }
 
     const ctrl = el("div", "adm-card");
     ctrl.appendChild(el("label", "adm-label", "Update Subscription Status"));
     const sel = el("select", "adm-select");
+    sel.disabled = isSettled;
     ["pending", "active", "paused", "completed", "cancelled"].forEach(function (st) {
       const o = new Option(st === "completed" ? "Expired / Completed" : st.charAt(0).toUpperCase() + st.slice(1), st);
       if (p.status === st) o.selected = true;
@@ -801,11 +951,14 @@
     });
     ctrl.appendChild(sel);
     const saveB = el("button", "adm-btn adm-btn--primary adm-btn--sm", "Save Status");
-    saveB.type = "button"; saveB.style.marginTop = "0.7rem";
+    saveB.type = "button"; saveB.style.marginTop = "0.7rem"; saveB.disabled = isSettled;
     saveB.addEventListener("click", async function () {
+      if (isSettled) return;
+      if (sel.value === p.status) { showToast("Status is already " + p.status + ".", true); return; }
       const { error } = await client.from("tiffin_subscriptions").update({ status: sel.value }).eq("id", p.id);
       if (error) { showToast(error.message || "Update failed", true); return; }
       p.status = sel.value; renderOverviewAndNotifs(); renderTiffin();
+      openTiffinDrawer(p);
       showToast("Plan status updated");
     });
     ctrl.appendChild(saveB);
@@ -908,6 +1061,9 @@
     [["veg", "Pure Veg"], ["nonveg", "Non-Veg"]].forEach(function (p) { const o = new Option(p[1], p[0]); if ((isEdit ? existing.diet_type : "veg") === p[0]) o.selected = true; dietSel.appendChild(o); });
     const cuisineSel = field("Cuisine", el("select", "adm-select"));
     CUISINES.forEach(function (c) { const o = new Option(c, c); if ((isEdit ? existing.cuisine : CUISINES[0]) === c) o.selected = true; cuisineSel.appendChild(o); });
+    const mealTypeSel = field("Meal Type", el("select", "adm-select"));
+    MEAL_TYPES.forEach(function (m) { const o = new Option(m, m); if ((isEdit ? existing.meal_type : MEAL_TYPES[0]) === m) o.selected = true; mealTypeSel.appendChild(o); });
+    const deliveryIn = field("Delivery Time", Object.assign(el("input", "adm-input"), { type: "text", placeholder: "e.g. Within 30 min", value: isEdit ? (existing.delivery_time || "Within 1 hour") : "Within 1 hour" }));
     const prepIn = field("Preparation Time", Object.assign(el("input", "adm-input"), { type: "text", placeholder: "e.g. 25 mins", value: isEdit ? (existing.prep_time || "") : "" }));
     const serveIn = field("Serving Size", Object.assign(el("input", "adm-input"), { type: "text", placeholder: "e.g. 1 plate / 2 pcs", value: isEdit ? (existing.serving_size || "") : "" }));
     const descIn = field("Description", Object.assign(el("textarea", "adm-textarea"), { value: isEdit ? (existing.description || "") : "" }), true);
@@ -962,7 +1118,8 @@
           id: isEdit ? existing.id : (slugify(nameVal) || "dish-" + Date.now()),
           name: nameVal, description: descIn.value.trim(), price: priceVal,
           diet_type: dietSel.value, cuisine: cuisineSel.value,
-          meal_type: isEdit ? (existing.meal_type || MEAL_TYPES[0]) : MEAL_TYPES[0],
+          meal_type: mealTypeSel.value || MEAL_TYPES[0],
+          delivery_time: deliveryIn.value.trim() || "Within 1 hour",
           categories: cats, available: availCb.checked, featured: featCb.checked,
           image_path: finalImgPath, is_sample_data: false
         };
@@ -1066,12 +1223,27 @@
       const itemsBox = el("div"); itemsWrap.appendChild(itemsBox);
       const addItemB = el("button", "adm-btn adm-btn--outline adm-btn--sm", "+ Add Item"); addItemB.type = "button";
       itemsWrap.appendChild(addItemB); g.appendChild(itemsWrap);
+      const windowsWrap = el("div", "adm-span-full");
+      windowsWrap.appendChild(el("label", "adm-label", "Delivery Time Windows (IST, one per line; edits do not change confirmed orders)"));
+      const defaultWindows = (typeof MomsMagicDelivery !== "undefined" && typeof MomsMagicDelivery.getDefaultDeliveryWindows === "function")
+        ? MomsMagicDelivery.getDefaultDeliveryWindows(slotDef.id)
+        : [];
+      const windowsIn = Object.assign(el("textarea", "adm-textarea"), {
+        rows: 2,
+        placeholder: defaultWindows[0] || "e.g. 12:00 PM - 2:00 PM",
+        value: ex && Array.isArray(ex.delivery_slots) && ex.delivery_slots.length
+          ? ex.delivery_slots.join("\n")
+          : defaultWindows.join("\n")
+      });
+      windowsWrap.appendChild(windowsIn);
+      g.appendChild(windowsWrap);
       left.appendChild(g);
 
       const btnRow = el("div", "adm-btn-row"); btnRow.style.marginTop = "0.9rem";
       const draftB = el("button", "adm-btn adm-btn--outline adm-btn--sm", "Save as Draft"); draftB.type = "button";
+      const unavailB = el("button", "adm-btn adm-btn--outline adm-btn--sm adm-btn--danger", "Mark Unavailable"); unavailB.type = "button";
       const pubB = el("button", "adm-btn adm-btn--primary adm-btn--sm", "Publish Menu"); pubB.type = "button";
-      btnRow.appendChild(draftB); btnRow.appendChild(pubB); left.appendChild(btnRow);
+      btnRow.appendChild(draftB); btnRow.appendChild(unavailB); btnRow.appendChild(pubB); left.appendChild(btnRow);
 
       // Preview
       preview.appendChild(el("div", "adm-slot-preview__cap", "Live Customer Preview"));
@@ -1110,6 +1282,22 @@
 
       async function saveSlot(targetStatus) {
         const cleanItems = itemsState.map(function (i) { return { name: i.name.trim(), quantity: i.quantity.trim() || "1 serving" }; }).filter(function (i) { return i.name; });
+        const cleanWindows = windowsIn.value.split(/\r?\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+        if (targetStatus === "published" && cleanItems.length === 0) {
+          showToast("Add at least one food item before publishing " + slotDef.label + ".", true);
+          return;
+        }
+        if (targetStatus === "published" && cleanWindows.length === 0) {
+          showToast("Add at least one delivery time window before publishing " + slotDef.label + ".", true);
+          return;
+        }
+        if (cleanWindows.length > 0 && typeof MomsMagicDelivery !== "undefined" && typeof MomsMagicDelivery.isValidDeliveryWindow === "function") {
+          const invalidWin = cleanWindows.find(function (w) { return !MomsMagicDelivery.isValidDeliveryWindow(w); });
+          if (invalidWin) {
+            showToast("Invalid delivery window \"" + invalidWin + "\". Use format like 12:00 PM - 2:00 PM.", true);
+            return;
+          }
+        }
         const targetBtn = targetStatus === "published" ? pubB : draftB;
         targetBtn.disabled = true; targetBtn.textContent = "Saving...";
         try {
@@ -1126,7 +1314,7 @@
             base_price: Math.max(0, Math.round(Number(priceIn.value) || 0)),
             default_roti_count: ex ? ex.default_roti_count : slotDef.rotis,
             items: cleanItems,
-            delivery_slots: (ex && ex.delivery_slots) || [],
+            delivery_slots: cleanWindows,
             image_key: (ex && ex.image_key) || slotDef.imgKey,
             image_query: (ex && ex.image_query) || slotDef.label,
             active: targetStatus === "published",
@@ -1152,6 +1340,7 @@
       addItemB.addEventListener("click", function () { itemsState.push({ name: "", quantity: "" }); renderItemInputs(); });
       [titleIn, priceIn, descIn].forEach(function (inp) { inp.addEventListener("input", updatePreview); });
       draftB.addEventListener("click", function () { saveSlot("draft"); });
+      unavailB.addEventListener("click", function () { saveSlot("unavailable"); });
       pubB.addEventListener("click", function () { saveSlot("published"); });
 
       renderItemInputs(); updatePreview();
@@ -1183,9 +1372,66 @@
   async function detectCapabilities() {
     const colProbe = await client.from("dishes").select("prep_time, serving_size").limit(1);
     hasMigration006 = !colProbe.error;
-    const bucketProbe = await client.storage.from(STORAGE_BUCKET).list("", { limit: 1 });
-    hasStorageBucket = !bucketProbe.error;
+    // storage.from(...).list() returns 200 [] even when missing, and storage.buckets RLS
+    // can make getBucket() return 404 NoSuchBucket even to authenticated admins on hosted Supabase.
+    // Try getBucket() first; if it errors, probe the public object endpoint (NoSuchKey = bucket exists).
+    hasStorageBucket = false;
+    if (client.storage && typeof client.storage.getBucket === "function") {
+      const bucketProbe = await client.storage.getBucket(STORAGE_BUCKET);
+      if (bucketProbe && !bucketProbe.error && bucketProbe.data) {
+        hasStorageBucket = true;
+      }
+    }
+    if (!hasStorageBucket && window.MOMS_MAGIC_CONFIG && window.MOMS_MAGIC_CONFIG.SUPABASE_URL) {
+      try {
+        const probeUrl = window.MOMS_MAGIC_CONFIG.SUPABASE_URL.replace(/\/+$/, "") +
+          "/storage/v1/object/public/" + encodeURIComponent(STORAGE_BUCKET) + "/__cap_probe__";
+        const resp = await fetch(probeUrl);
+        if (resp.ok) {
+          hasStorageBucket = true;
+        } else {
+          const bodyText = await resp.text();
+          hasStorageBucket = /NoSuchKey|Object not found/i.test(bodyText);
+        }
+      } catch (e) {
+        hasStorageBucket = false;
+      }
+    }
     $("migration-banner").hidden = hasMigration006 && hasStorageBucket;
+  }
+
+  const ADMIN_SUB_COLUMNS_008 = [
+    "id", "plan_code", "user_id", "customer_name", "customer_email", "delivery_address",
+    "delivery_time", "menu_date", "plan_type", "start_date", "weekdays", "slots",
+    "per_day_price", "scheduled_days", "total_price",
+    "pause_from", "pause_to", "pause_status",
+    "extended_days", "extended_end_date", "delivered_days", "amount_collected",
+    "settlement_amount", "balance_due", "settled_at",
+    "payment_method", "payment_status", "status", "created_at", "updated_at"
+  ].join(", ");
+
+  const ADMIN_SUB_COLUMNS_BASE = [
+    "id", "plan_code", "user_id", "customer_name", "customer_email", "delivery_address",
+    "delivery_time", "menu_date", "plan_type", "start_date", "weekdays", "slots",
+    "per_day_price", "scheduled_days", "total_price",
+    "pause_from", "pause_to", "pause_status",
+    "payment_method", "payment_status", "status", "created_at", "updated_at"
+  ].join(", ");
+
+  async function fetchAdminPlans() {
+    let res = await client
+      .from("tiffin_subscriptions")
+      .select(ADMIN_SUB_COLUMNS_008)
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (res.error && (res.error.code === "42703" || /column .* does not exist/i.test(res.error.message || ""))) {
+      res = await client
+        .from("tiffin_subscriptions")
+        .select(ADMIN_SUB_COLUMNS_BASE)
+        .order("created_at", { ascending: false })
+        .limit(200);
+    }
+    return res;
   }
 
   async function loadAllData(showSkel) {
@@ -1198,7 +1444,7 @@
     try {
       const [oRes, pRes, dRes, mRes] = await Promise.all([
         client.from("orders").select("*, order_items ( dish_name, quantity, customisations, unit_total_price, line_total_price )").order("created_at", { ascending: false }).limit(200),
-        client.from("tiffin_subscriptions").select("*").order("created_at", { ascending: false }).limit(200),
+        fetchAdminPlans(),
         client.from("dishes").select("*").order("name", { ascending: true }),
         client.from("daily_tiffin_menus").select("*").order("menu_date", { ascending: false }).limit(200)
       ]);
@@ -1303,17 +1549,25 @@
     if (allMenuRows.length === 0) { showToast("No previous menu to copy.", true); return; }
     const latestDate = allMenuRows[0].menu_date;
     const copies = allMenuRows.filter(function (r) { return r.menu_date === latestDate; }).map(function (r) {
-      return {
+      const row = {
         menu_date: selectedMenuDate, slot: r.slot, title: r.title, partner_label: r.partner_label || "Home chef partner",
         base_price: r.base_price, default_roti_count: r.default_roti_count,
         items: r.items || [], delivery_slots: r.delivery_slots || [],
-        image_key: r.image_key, image_query: r.image_query || "", active: true, is_sample_data: false
+        image_key: r.image_key, image_query: r.image_query || "",
+        active: false, is_sample_data: false
       };
+      if (hasMigration006) {
+        row.description = r.description || "";
+        row.image_url = r.image_url || null;
+        row.available_portions = r.available_portions != null ? r.available_portions : null;
+        row.status = "draft";
+      }
+      return row;
     });
     const { error } = await client.from("daily_tiffin_menus").upsert(copies, { onConflict: "menu_date,slot" });
     if (error) { showToast(error.message || "Copy failed", true); return; }
     await loadAllData(false);
-    showToast("Copied " + copies.length + " slot(s) from " + fmtDate(latestDate));
+    showToast("Copied " + copies.length + " slot(s) from " + fmtDate(latestDate) + " as Draft");
   });
 
   ["sidebar-logout-btn", "topbar-logout-btn", "settings-logout-btn"].forEach(function (id) {

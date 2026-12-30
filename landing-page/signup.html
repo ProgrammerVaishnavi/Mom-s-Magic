@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Create your Mom's Magic account to start enjoying authentic home-cooked meals delivered daily." />
   <title>Sign Up — Mom's Magic</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
 
   <!-- Google Fonts: Literata (editorial serif) & Plus Jakarta Sans (UI/body sans) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -341,19 +342,23 @@
       }
 
       if (googleBtn) {
+        const googleLabelEl = googleBtn.querySelector("span");
+        const googleOriginalText = googleLabelEl.textContent;
+        window.addEventListener("pageshow", function () {
+          googleBtn.disabled = false;
+          googleLabelEl.textContent = googleOriginalText;
+        });
         googleBtn.addEventListener("click", async function () {
           statusMsg.classList.remove("is-visible", "is-error");
           googleBtn.disabled = true;
-          const labelEl = googleBtn.querySelector("span");
-          const original = labelEl.textContent;
-          labelEl.textContent = "Redirecting to Google...";
+          googleLabelEl.textContent = "Redirecting to Google...";
 
           const res = await signInWithGoogle(nextUrl);
           if (res.error) {
             const msg = typeof formatAuthError === "function" ? formatAuthError(res.error, "Could not start Google sign-up.") : (res.error.message || "Could not start Google sign-up.");
             showStatus(msg, true);
             googleBtn.disabled = false;
-            labelEl.textContent = original;
+            googleLabelEl.textContent = googleOriginalText;
           }
         });
       }
@@ -453,7 +458,11 @@
 
         if (res.needsEmailVerification) {
           form.reset();
-          showStatus("Account created! Please check your email inbox and click the verification link before logging in.", false);
+          if (res.maybeExistingAccount) {
+            showStatus("If this email is new, we sent a verification link. Already have an account? Try logging in or resetting your password.", false);
+          } else {
+            showStatus("Account created! Please check your email inbox and click the verification link before logging in.", false);
+          }
           submitBtn.disabled = false;
           submitBtn.textContent = "Create Account";
           return;

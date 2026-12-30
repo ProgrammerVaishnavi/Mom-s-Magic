@@ -37,6 +37,7 @@
 .order-container {
   width: 100%;
   max-width: 78rem;
+  min-width: 0;
   margin-inline: auto;
   padding-inline: 1rem;
 }
@@ -179,6 +180,19 @@
 .order-nav__location {
   grid-area: location;
   position: relative;
+  margin-bottom: 1rem;
+}
+
+.order-nav__location > p,
+#service-area-note {
+  position: absolute;
+  top: calc(100% + 0.2rem);
+  left: 0;
+  margin: 0 !important;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  color: var(--order-text-muted);
+  white-space: nowrap;
 }
 
 .order-nav__search {
@@ -368,6 +382,10 @@
    -------------------------------------------------------------------------- */
 .discovery {
   padding: 2.5rem 0 1.75rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 .discovery__header {
@@ -393,7 +411,9 @@
 .categories-row {
   display: flex;
   gap: 1.15rem;
+  max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   padding: 0.4rem 0.15rem 0.75rem;
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
@@ -471,6 +491,10 @@
    -------------------------------------------------------------------------- */
 .filters-section {
   padding: 0.75rem 0 1.25rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 .filters-bar {
@@ -478,11 +502,13 @@
   flex-wrap: nowrap;
   align-items: center;
   gap: 0.65rem;
+  max-width: 100%;
   padding: 0.78rem 0.95rem;
   background-color: var(--order-beige);
   border: 1px solid var(--order-border);
   border-radius: var(--order-radius-card);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
   scrollbar-color: rgba(92, 61, 46, 0.22) transparent;
@@ -2605,6 +2631,10 @@
     display: none;
   }
 
+  .order-nav__location {
+    margin-bottom: 0;
+  }
+
   .order-nav__menu {
     grid-area: menu;
     position: static;
@@ -2612,7 +2642,7 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    padding: 0.25rem 0 0;
+    padding: 1.1rem 0 0;
     background: none;
     border-bottom: none;
     box-shadow: none;
@@ -2682,7 +2712,7 @@
 
 @media (min-width: 1180px) {
   .order-nav {
-    padding: 0.95rem 1.5rem;
+    padding: 0.95rem 1.5rem 1.5rem;
   }
 
   .order-nav__inner {

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Log in to your Mom's Magic account to order daily tiffins and home-cooked meals." />
   <title>Login — Mom's Magic</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
 
   <!-- Google Fonts: Literata (editorial serif) & Plus Jakarta Sans (UI/body sans) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -378,6 +379,15 @@
 
       if (isResetMode) {
         showPanel("new-password");
+        if (typeof hasActiveSession === "function") {
+          setTimeout(async function () {
+            const ok = await hasActiveSession();
+            if (!ok) {
+              showStatus(newPasswordStatus, "This reset link is missing or expired. Please request a new password reset link.", true);
+              newPasswordBtn.disabled = true;
+            }
+          }, 500);
+        }
       }
 
       const oauthErr = typeof getOAuthErrorFromUrl === "function" ? getOAuthErrorFromUrl() : null;
@@ -386,23 +396,30 @@
       }
 
       window.addEventListener("momsMagicPasswordRecovery", function () {
+        clearStatus(newPasswordStatus);
+        newPasswordBtn.disabled = false;
         showPanel("new-password");
       });
 
+      const rememberCheckbox = document.getElementById("remember-me");
       if (googleBtn) {
+        const googleLabelEl = googleBtn.querySelector("span");
+        const googleOriginalText = googleLabelEl.textContent;
+        window.addEventListener("pageshow", function () {
+          googleBtn.disabled = false;
+          googleLabelEl.textContent = googleOriginalText;
+        });
         googleBtn.addEventListener("click", async function () {
           clearStatus(statusMsg);
           googleBtn.disabled = true;
-          const labelEl = googleBtn.querySelector("span");
-          const original = labelEl.textContent;
-          labelEl.textContent = "Redirecting to Google...";
+          googleLabelEl.textContent = "Redirecting to Google...";
 
           const res = await signInWithGoogle(nextUrl);
           if (res.error) {
             const msg = typeof formatAuthError === "function" ? formatAuthError(res.error, "Could not start Google sign-in.") : (res.error.message || "Could not start Google sign-in.");
             showStatus(statusMsg, msg, true);
             googleBtn.disabled = false;
-            labelEl.textContent = original;
+            googleLabelEl.textContent = googleOriginalText;
           }
         });
       }
@@ -463,7 +480,8 @@
         loginSubmitBtn.disabled = true;
         loginSubmitBtn.textContent = "Logging in...";
 
-        const res = await signInWithEmail(emailValue, passwordValue);
+        const remember = rememberCheckbox ? rememberCheckbox.checked : true;
+        const res = await signInWithEmail(emailValue, passwordValue, { remember: remember });
         if (res.error) {
           const rawMsg = res.error.message || "";
           const msg = typeof formatAuthError === "function" ? formatAuthError(res.error, "Invalid email or password.") : (rawMsg || "Invalid email or password.");
@@ -489,7 +507,8 @@
         resendVerifyBtn.disabled = true;
         const res = await resendVerificationEmail(emailValue, nextUrl);
         if (res.error) {
-          showStatus(statusMsg, res.error.message || "Could not resend verification email.", true);
+          const msg = typeof formatAuthError === "function" ? formatAuthError(res.error, "Could not resend verification email.") : (res.error.message || "Could not resend verification email.");
+          showStatus(statusMsg, msg, true);
         } else {
           showStatus(statusMsg, "Verification email sent. Check your inbox.", false);
           resendVerifyBtn.hidden = true;
@@ -511,9 +530,10 @@
         resetRequestBtn.textContent = "Sending...";
         const res = await sendPasswordReset(emailValue);
         if (res.error) {
-          showStatus(resetRequestStatus, res.error.message || "Could not send reset email.", true);
+          const msg = typeof formatAuthError === "function" ? formatAuthError(res.error, "Could not send reset email.") : (res.error.message || "Could not send reset email.");
+          showStatus(resetRequestStatus, msg, true);
         } else {
-          showStatus(resetRequestStatus, "Password reset link sent! Check your email inbox.", false);
+          showStatus(resetRequestStatus, "If an account exists for this email, a password reset link has been sent. Please check your inbox.", false);
         }
         resetRequestBtn.disabled = false;
         resetRequestBtn.textContent = "Send Reset Link";
@@ -544,7 +564,8 @@
         newPasswordBtn.textContent = "Updating...";
         const res = await updatePassword(pw);
         if (res.error) {
-          showStatus(newPasswordStatus, res.error.message || "Could not update password. Try opening the reset link again.", true);
+          const msg = typeof formatAuthError === "function" ? formatAuthError(res.error, "Could not update password. Try opening the reset link again.") : (res.error.message || "Could not update password. Try opening the reset link again.");
+          showStatus(newPasswordStatus, msg, true);
           newPasswordBtn.disabled = false;
           newPasswordBtn.textContent = "Update Password";
           return;

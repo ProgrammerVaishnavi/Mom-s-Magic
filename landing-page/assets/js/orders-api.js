@@ -145,6 +145,10 @@
     if (!client) {
       throw new Error("Ordering service is not configured yet.");
     }
+    const uid = await getAuthenticatedUserId(client);
+    if (!uid) {
+      throw new Error("Please log in to place your order.");
+    }
 
     const payload = {
       idempotency_key: orderInput.idempotencyKey || generateIdempotencyKey(),

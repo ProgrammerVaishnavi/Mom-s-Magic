@@ -1385,13 +1385,15 @@
       const card = document.createElement("div");
       card.className = "cart-item";
 
-      /* Dish thumbnail */
+      /* Dish thumbnail (prefers live DB uploaded imagePath over local fallback) */
       const thumb = document.createElement("div");
       thumb.className = "cart-item__thumb";
+      const matchedDish = menuDishes.find(function (d) { return d.id === item.dishId; });
       const thumbPath =
-        typeof IMAGES === "object" && IMAGES !== null && IMAGES[item.dishId]
+        (matchedDish && matchedDish.imagePath) ||
+        (typeof IMAGES === "object" && IMAGES !== null && IMAGES[item.dishId]
           ? IMAGES[item.dishId]
-          : "";
+          : "");
 
       if (thumbPath) {
         const img = document.createElement("img");
@@ -1869,6 +1871,11 @@
     if (!valid) return;
 
     const currentUser = loadUser();
+    if (!currentUser) {
+      saveCart();
+      window.location.href = "login.html?next=order.html";
+      return;
+    }
     if (!pendingIdempotencyKey && typeof MomsMagicOrdersAPI !== "undefined") {
       pendingIdempotencyKey = MomsMagicOrdersAPI.generateIdempotencyKey();
     }
@@ -2043,7 +2050,12 @@
       return;
     }
 
-    applyCatalogToUI(typeof DISHES !== "undefined" ? DISHES : [], thaliOptions);
+    // Never fall back to legacy sample dishes when DB loader is unavailable
+    menuDishes = [];
+    emptyState.hidden = true;
+    if (dishGrid) {
+      dishGrid.textContent = "Menu service is unavailable right now. Please refresh the page.";
+    }
   }
 
   function setupEditorialPhotos() {

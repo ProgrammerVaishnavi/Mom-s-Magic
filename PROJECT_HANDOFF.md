@@ -1,6 +1,6 @@
 # Mom's Magic — Complete Project Handoff & Architecture Guide
 
-> **Last updated:** 2026-12-29 · **Phase 1 Security Hardening:** [PHASE_1_SECURITY_REPORT.md](PHASE_1_SECURITY_REPORT.md) — **ready for college/portfolio demo** (`53/53` automated tests passed; Google secret rotated & live Google login verified; empty `landing-page/.env.local` removed; local commits awaiting push approval). Custom SMTP, custom domain, and paid hosting are deferred until commercial launch.
+> **Last updated:** 2026-12-30 · **Phases 1–9 COMPLETE ON STAGING (`cgoyeohykdtbfceiyluc`, `006`/`008`/`009`/`010` verified, `336/336`, `0` Critical/High/Medium open):** [PHASE_9_REPORT.md](PHASE_9_REPORT.md), [PRODUCTION_RELEASE_CHECKLIST.md](PRODUCTION_RELEASE_CHECKLIST.md), [PRODUCTION_DEPLOYMENT_GUIDE.md](PRODUCTION_DEPLOYMENT_GUIDE.md), [README.md](README.md). Live DB `adrbdmqrhqnprvavxpio` untouched (`006 → 008 → 009 → 010` & Git push await approval; `007` untouched).
 > **Purpose of this file:** Give any AI assistant or developer a complete, self-contained picture of the entire **Mom's Magic** codebase (frontend, Express backend, Supabase database, RLS, RPCs, Storage, Auth, Admin panel, deployments, business rules, security posture, known issues, and exact next steps) — **without exposing any secrets, passwords, private keys, or OAuth secrets.**
 
 ---
@@ -252,19 +252,21 @@ Defined in `landing-page/assets/data/delivery.js` and mirrored in SQL (`004`/`00
 | Phase 5: Addresses & COD orders (`place_order` RPC) | `6f33407` | Done & live |
 | Lucknow delivery, 10m cancel, 9 PM IST cutoff, `policy.html` | `757e1a0` | Done (`004` verified live) |
 | Phase 6: Daily Tiffin plans, pause/skip & cancel RPCs | `9e48b67` | Done |
-| Phase 7: Kitchen Admin Dashboard (v4 SaaS + Storage uploads + Admin Sign Up btn) | `a719e7d` → `b0249c0` → `0a03b70` | Done (`0a03b70` ready to push) |
+| Phase 7: Kitchen Admin Dashboard (v4 SaaS + Storage uploads + Admin Sign Up btn) | `a719e7d` → `b0249c0` → `0a03b70` | Done & live |
 | Phase 8: Security, XSS, link, RLS & 8-page sweep | `e15d3af` | Read-only audit complete |
+| Phase 1 Security Hardening (auth, CSP, API limits, `007` isolated, test suite) | `c3bcf36`, `76ea695`, `5889a12` | **Live & verified** (all 7 headers active, `53/53` tests, `0` CSP errors across 8 pages) |
+| Phase 2 Database Audit & Hosted Staging (`006` hardened, `admin.js` bucket fix, 6-slot sync, `77/77` staging passed) | *(pending commit)* | **Staging PASSED** (`77/77` hosted, `80/80` staging suite, `53/53` Phase 1; awaits live backup + `006` approval + push approval) |
+| Phase 8 Testing, Security Audit & Responsive QA (`009` applied on staging, `7.47 MB` cleaned, `login`/`signup`/header fixes verified) | *(pending commit)* | **COMPLETE ON STAGING** (`12/12` P8, `24/24` `009`, `20/20` `008`, `17/17` P5, `77/77` staging, `53/53` P1, `79/79` P2 live read-only, `9/9` units, `21/21` PGlite) |
+| Phase 9 Final Launch Prep (`010` applied on staging, auth-required checkout, `favicon.svg`, `404.html`, `policy.html`, `README`, release docs) | *(pending commit)* | **COMPLETE ON STAGING** (**`17/17`** `010`, **`336/336`** total; live rollout & push await approval) |
 
 ---
 
 ## 11. Known Pending Items & Security Actions (Guide Next AI Here)
 
 **HIGH PRIORITY (Owner Dashboard Actions):**
-1. **Push pending local commits** (`0a03b70`, `c566520`, `c3bcf36`, plus Phase 1 wrap-up) to GitHub once approved so Vercel & Render deploy the auth/CSP/API hardening.
-2. **Verify post-push deployment** (Vercel headers/hero video/dishes/Google login + Render `/health`).
-3. **Complete manual authenticated tests** (email/password login vs Google independence, `login.html?reset=1` reset email, normal-customer `admin.html` denial + role-escalation error, admin cross-tab sign-out lock, and 2-customer RLS isolation).
-4. **Run SQL migration `006_admin_dashboard_upgrades.sql`** in Supabase SQL Editor if you want live `menu-images` Storage uploads (do NOT run proposed `supabase/proposals/007_rpc_abuse_hardening_proposal.sql` unless reviewed).
-5. **Deferred until commercial launch:** Custom SMTP, custom domain, paid always-on hosting, strict nonce CSP, CAPTCHA, admin MFA enforcement, Web3Forms domain lock, and online payments.
+1. **Complete manual authenticated tests** (email/password login vs Google independence — including confirming Google Sign-In works after activating CSP/COOP, `login.html?reset=1` reset email, normal-customer `admin.html` denial + role-escalation error, admin cross-tab sign-out lock, and 2-customer RLS isolation). *(Not yet verified.)*
+2. **Run SQL migration `006_admin_dashboard_upgrades.sql`** in Supabase SQL Editor if you want live `menu-images` Storage uploads (do NOT run proposed `supabase/proposals/007_rpc_abuse_hardening_proposal.sql` unless reviewed).
+3. **Deferred until commercial launch:** Custom SMTP, custom domain, paid always-on hosting, strict nonce CSP, CAPTCHA, admin MFA enforcement, Web3Forms domain lock, and online payments.
 
 **MEDIUM PRIORITY (Testing & Verification):**
 7. **Complete authenticated end-to-end tests** (untested by AI because no test credentials were used):

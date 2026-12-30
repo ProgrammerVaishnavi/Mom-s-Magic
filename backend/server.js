@@ -127,6 +127,7 @@ app.get("/", (_req, res) => {
    Public Menu Routes (reads from Supabase Postgres)
    -------------------------------------------------------------------------- */
 app.get("/api/menu", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
   try {
     const supabase = getSupabaseForRequest(req);
     if (!supabase) {
@@ -153,6 +154,7 @@ app.get("/api/menu", async (req, res, next) => {
 });
 
 app.get("/api/tiffin/today", async (req, res, next) => {
+  res.setHeader("Cache-Control", "no-store");
   try {
     const supabase = getSupabaseForRequest(req);
     if (!supabase) {
@@ -173,9 +175,12 @@ app.get("/api/tiffin/today", async (req, res, next) => {
 
     if (error) throw error;
 
+    // Exclude draft/unavailable menus once migration 006 adds the `status` column
+    const publishedSlots = (data || []).filter((row) => !row.status || row.status === "published");
+
     return res.json({
       menu_date: dateParam,
-      slots: data || []
+      slots: publishedSlots
     });
   } catch (err) {
     return next(err);
@@ -183,18 +188,35 @@ app.get("/api/tiffin/today", async (req, res, next) => {
 });
 
 /* --------------------------------------------------------------------------
-   Orders & Tiffin Subscriptions (server-side pricing via Postgres RPCs)
+   Orders & Tiffin Subscriptions (auth required + server-side Postgres RPCs)
    -------------------------------------------------------------------------- */
+async function requireAuthenticatedRequest(req, res) {
+  const supabase = getSupabaseForRequest(req);
+  if (!supabase) {
+    res.status(503).json({ error: "Service is not configured yet." });
+    return null;
+  }
+  const authHeader = req.headers.authorization || "";
+  if (!authHeader.startsWith("Bearer ") || authHeader.length < 20) {
+    res.status(401).json({ error: "Please log in to continue." });
+    return null;
+  }
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data || !data.user) {
+    res.status(401).json({ error: "Session expired or invalid. Please log in again." });
+    return null;
+  }
+  return supabase;
+}
+
 app.post("/api/orders", writeLimiter, async (req, res, next) => {
   res.setHeader("Cache-Control", "no-store");
   try {
     if (!isPlainObject(req.body)) {
       return res.status(400).json({ error: "Invalid order payload." });
     }
-    const supabase = getSupabaseForRequest(req);
-    if (!supabase) {
-      return res.status(503).json({ error: "Ordering service is not configured yet." });
-    }
+    const supabase = await requireAuthenticatedRequest(req, res);
+    if (!supabase) return;
 
     const { data, error } = await supabase.rpc("place_order", {
       p_payload: req.body
@@ -216,10 +238,8 @@ app.post("/api/tiffin/subscriptions", writeLimiter, async (req, res, next) => {
     if (!isPlainObject(req.body)) {
       return res.status(400).json({ error: "Invalid tiffin subscription payload." });
     }
-    const supabase = getSupabaseForRequest(req);
-    if (!supabase) {
-      return res.status(503).json({ error: "Tiffin subscription service is not configured yet." });
-    }
+    const supabase = await requireAuthenticatedRequest(req, res);
+    if (!supabase) return;
 
     const { data, error } = await supabase.rpc("create_tiffin_subscription", {
       p_payload: req.body

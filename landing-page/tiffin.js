@@ -16,7 +16,7 @@
 (function () {
   "use strict";
 
-  const SLOT_ORDER = ["breakfast", "brunch", "lunch", "dinner"];
+  const SLOT_ORDER = ["breakfast", "brunch", "lunch", "evening-snacks", "salads-fruits", "dinner"];
   const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
   const DAY_NAMES = {
     0: "Sun",
@@ -328,22 +328,40 @@
   /* ------------------------------------------------------------------------
      RENDER: SLOT TABS, MEAL CARDS, DELIVERY SLOTS, SUMMARY
      ------------------------------------------------------------------------ */
+  function isSlotClosed(slot) {
+    if (!slot || typeof MomsMagicDelivery === "undefined" || typeof MomsMagicDelivery.isSlotClosedForDate !== "function") {
+      return false;
+    }
+    const windows = Array.isArray(slot.deliverySlots) && slot.deliverySlots.length
+      ? slot.deliverySlots
+      : (typeof MomsMagicDelivery.getDefaultDeliveryWindows === "function" ? MomsMagicDelivery.getDefaultDeliveryWindows(slot.id) : []);
+    return MomsMagicDelivery.isSlotClosedForDate(planState.startDate, windows);
+  }
+
   function renderSlotTabs() {
     slotTabsEl.innerHTML = "";
 
     SLOT_ORDER.forEach(function (slotId) {
       const slot = todaysMenu.slots[slotId];
       if (!slot) return;
+      const isSoldOut = slot.availablePortions !== null && slot.availablePortions <= 0;
+      const isClosed = !isSoldOut && isSlotClosed(slot);
+      const isDisabled = isSoldOut || isClosed;
+      if (isDisabled && selectedSlots.has(slotId)) {
+        selectedSlots.delete(slotId);
+      }
 
       const label = document.createElement("label");
-      label.className = "slot-tab" + (selectedSlots.has(slotId) ? " is-selected" : "");
+      label.className = "slot-tab" + (selectedSlots.has(slotId) ? " is-selected" : "") + (isDisabled ? " is-sold-out" : "");
 
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.className = "slot-tab__checkbox";
-      checkbox.checked = selectedSlots.has(slotId);
-      checkbox.setAttribute("aria-label", "Include " + slot.title + " in your plan");
+      checkbox.checked = !isDisabled && selectedSlots.has(slotId);
+      checkbox.disabled = isDisabled;
+      checkbox.setAttribute("aria-label", "Include " + slot.title + " in your plan" + (isSoldOut ? " (sold out)" : isClosed ? " (ordering closed — 2-hour cutoff passed)" : ""));
       checkbox.addEventListener("change", function () {
+        if (isDisabled) return;
         if (checkbox.checked) {
           selectedSlots.add(slotId);
         } else {
@@ -366,7 +384,11 @@
 
       const price = document.createElement("span");
       price.className = "slot-tab__price";
-      price.textContent = formatINR(slot.basePrice) + " base";
+      price.textContent = isSoldOut
+        ? "Sold out"
+        : isClosed
+          ? "Ordering closed (2 hr cutoff)"
+          : formatINR(slot.basePrice) + " base" + (slot.availablePortions != null ? " · " + slot.availablePortions + " left" : "");
 
       textWrap.appendChild(title);
       textWrap.appendChild(price);
@@ -386,7 +408,7 @@
       empty.className = "no-slots-card";
       empty.innerHTML =
         '<p class="no-slots-card__title">No meal slots selected</p>' +
-        '<p class="no-slots-card__text">Check at least one slot above (Breakfast, Brunch, Lunch, or Dinner) to see today\'s meal and customise it.</p>';
+        '<p class="no-slots-card__text">Check at least one available slot above to see today\'s meal and customise it.</p>';
       mealCardsEl.appendChild(empty);
       return;
     }
@@ -426,6 +448,12 @@
       titleGroup.appendChild(eyebrow);
       titleGroup.appendChild(h2);
       titleGroup.appendChild(partner);
+      if (slot.description) {
+        const desc = document.createElement("p");
+        desc.className = "meal-slot-card__partner";
+        desc.textContent = slot.description;
+        titleGroup.appendChild(desc);
+      }
 
       const priceBox = document.createElement("div");
       priceBox.className = "meal-slot-card__price-box";
@@ -942,23 +970,55 @@
           typeof MomsMagicTiffinAPI !== "undefined"
             ? MomsMagicTiffinAPI.formatPauseStatusLabel(plan.pause_status)
             : plan.pause_status || "";
+        const extText =
+          Number(plan.extended_days) > 0
+            ? " · Extended +" + plan.extended_days + " day(s)" + (plan.extended_end_date ? " (ends " + formatDisplayDate(plan.extended_end_date) + ")" : "") + " at ₹0 extra"
+            : "";
         pauseNote.textContent =
           "Pause / skip: " +
           formatDisplayDate(plan.pause_from) +
           " to " +
           formatDisplayDate(plan.pause_to) +
-          (pauseLbl ? " (" + pauseLbl + ")" : "");
+          (pauseLbl ? " (" + pauseLbl + ")" : "") +
+          extText;
         card.appendChild(pauseNote);
       }
 
+      if (plan.settlement_amount != null) {
+        const settleNote = document.createElement("p");
+        settleNote.className = "history-item__meta";
+        const collected = Number(plan.amount_collected) || 0;
+        const bal = plan.balance_due != null ? Number(plan.balance_due) : (Number(plan.settlement_amount) - collected);
+        const balText = bal < 0
+          ? "Credit owed: " + formatINR(Math.abs(bal))
+          : bal > 0
+            ? "Balance due: " + formatINR(bal)
+            : "Settled (₹0 balance)";
+        settleNote.textContent =
+          "COD settlement: " + formatINR(plan.settlement_amount) +
+          " (" + (Number(plan.delivered_days) || 0) + " delivered day(s) × " + formatINR(plan.per_day_price || 0) + ")" +
+          " · Collected: " + formatINR(collected) +
+          " · " + balText;
+        card.appendChild(settleNote);
+      }
+
       if (statusKey !== "cancelled" && statusKey !== "completed") {
+        const pauseState = String(plan.pause_status || "none").toLowerCase();
+        const pauseLocked = pauseState === "requested" || pauseState === "approved";
+
         const actionsRow = document.createElement("div");
         actionsRow.className = "history-item__actions";
 
         const pauseToggleBtn = document.createElement("button");
         pauseToggleBtn.type = "button";
         pauseToggleBtn.className = "order-btn order-btn--outline order-btn--sm";
-        pauseToggleBtn.textContent = plan.pause_from ? "Update Pause / Skip" : "Pause / Skip";
+        pauseToggleBtn.disabled = pauseLocked;
+        pauseToggleBtn.textContent =
+          pauseState === "requested"
+            ? "Pause pending review"
+            : pauseState === "approved"
+              ? "Pause approved"
+              : "Pause / Skip";
 
         const cancelBtn = document.createElement("button");
         cancelBtn.type = "button";
@@ -1075,8 +1135,16 @@
           cancelBtn.disabled = true;
           cancelBtn.textContent = "Cancelling...";
           try {
-            await MomsMagicTiffinAPI.cancelTiffinPlan(plan.id);
-            showToast("Tiffin plan cancelled.");
+            const res = await MomsMagicTiffinAPI.cancelTiffinPlan(plan.id);
+            let msg = "Tiffin plan cancelled.";
+            if (res && res.settlement_amount != null) {
+              const bal = Number(res.balance_due) || 0;
+              const balMsg = bal < 0
+                ? "Credit owed: " + formatINR(Math.abs(bal))
+                : "Balance due: " + formatINR(bal);
+              msg = "Plan cancelled. Settlement: " + formatINR(res.settlement_amount) + " (" + balMsg + ").";
+            }
+            showToast(msg);
             await renderPlanHistory(user);
           } catch (err) {
             showToast((err && err.message) || "Could not cancel plan.");
@@ -1243,7 +1311,11 @@
     startDateInput.addEventListener("change", function () {
       planState.startDate = startDateInput.value;
       dateErrorEl.textContent = "";
+      slotsErrorEl.textContent = "";
       confirmationBox.hidden = true;
+      renderSlotTabs();
+      renderMealCards();
+      populateDeliveryTimes();
       updateSummary();
     });
   }
@@ -1300,6 +1372,11 @@
     pauseErrorEl.textContent = "";
     if (submitErrorEl) submitErrorEl.textContent = "";
 
+    if (!loadUser()) {
+      window.location.href = "login.html?next=tiffin.html";
+      return;
+    }
+
     let valid = true;
     const totals = getTotals();
 
@@ -1312,6 +1389,15 @@
     if (!planState.startDate || planState.startDate < currentTodayIST) {
       dateErrorEl.textContent = "Start date cannot be in the past (India time).";
       valid = false;
+    } else if (totals.activeSlotIds.length > 0 && typeof MomsMagicDelivery !== "undefined" && typeof MomsMagicDelivery.isSlotClosedForDate === "function") {
+      const closedNames = totals.activeSlotIds
+        .map(function (id) { return todaysMenu.slots[id]; })
+        .filter(function (s) { return s && isSlotClosed(s); })
+        .map(function (s) { return s.title; });
+      if (closedNames.length > 0) {
+        slotsErrorEl.textContent = "Ordering is closed for " + closedNames.join(", ") + " on this date (2-hour cutoff before delivery window). Pick a future start date instead.";
+        valid = false;
+      }
     }
 
     if (planState.planType !== "one-day" && planState.selectedDays.size === 0) {
@@ -1492,13 +1578,16 @@
             slotCustom[slotId] = createDefaultSlotState(todaysMenu.slots[slotId]);
           }
         });
-        // Ensure at least one available slot is selected if default isn't present
-        const activeAvailable = SLOT_ORDER.filter(function (id) { return Boolean(todaysMenu.slots[id]); });
+        // Ensure at least one published & in-stock slot is selected if default isn't present
+        const activeAvailable = SLOT_ORDER.filter(function (id) {
+          const s = todaysMenu.slots[id];
+          return Boolean(s) && (s.availablePortions === null || s.availablePortions > 0);
+        });
         if (!activeAvailable.some(function (id) { return selectedSlots.has(id); }) && activeAvailable.length > 0) {
           selectedSlots.clear();
           selectedSlots.add(activeAvailable[0]);
         }
-        if (confirmBtn) confirmBtn.disabled = false;
+        if (confirmBtn) confirmBtn.disabled = activeAvailable.length === 0;
         renderSlotTabs();
         renderMealCards();
         populateDeliveryTimes();
@@ -1518,11 +1607,15 @@
       return;
     }
 
-    todaysMenu = typeof TODAYS_MENU !== "undefined" ? TODAYS_MENU : todaysMenu;
-    if (confirmBtn) confirmBtn.disabled = false;
-    renderSlotTabs();
-    renderMealCards();
-    populateDeliveryTimes();
+    // Never fall back to stale local sample menu when DB loader is unavailable
+    if (confirmBtn) confirmBtn.disabled = true;
+    const msgEl = document.createElement("p");
+    msgEl.className = "no-slots-card__text";
+    msgEl.textContent = "Tiffin menu service is unavailable right now. Please refresh the page.";
+    if (mealCardsEl) {
+      mealCardsEl.innerHTML = "";
+      mealCardsEl.appendChild(msgEl);
+    }
     updateSummary();
   }
 

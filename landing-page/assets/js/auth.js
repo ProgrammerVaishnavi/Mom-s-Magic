@@ -5,9 +5,10 @@
 
    localStorage keys:
      - "momsMagicUser"   -> cached profile view synced from Supabase session
-     - "momsMagicOrders" -> temporary demo history (moves to Supabase in Phase 5)
-     - "momsMagicTiffin" -> temporary demo history (moves to Supabase in Phase 6)
      - "momsMagicCart"   -> shopping cart (preserved across login/logout)
+     - Orders, addresses & tiffin plans live in Supabase (RLS-protected)
+   sessionStorage key:
+     - "momsMagicSessionOnly" -> set when "Keep me signed in" is unchecked
    ========================================================================== */
 
 (function (global) {
@@ -16,6 +17,7 @@
   const USER_KEY = "momsMagicUser";
   const ORDERS_KEY = "momsMagicOrders";
   const TIFFIN_KEY = "momsMagicTiffin";
+  const SESSION_ONLY_KEY = "momsMagicSessionOnly";
 
   const ALLOWED_RETURN_PAGES = new Set([
     "index.html",
@@ -108,6 +110,43 @@
   }
 
   /**
+   * Storage adapter honoring the login "Keep me signed in" checkbox.
+   * Uses localStorage by default, or sessionStorage when remember=false.
+   */
+  const authStorage = {
+    getItem: function (key) {
+      try {
+        const sVal = global.sessionStorage.getItem(key);
+        if (sVal !== null) return sVal;
+        return global.localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    setItem: function (key, value) {
+      try {
+        if (global.sessionStorage.getItem(SESSION_ONLY_KEY) === "1") {
+          global.sessionStorage.setItem(key, value);
+          global.localStorage.removeItem(key);
+        } else {
+          global.localStorage.setItem(key, value);
+          global.sessionStorage.removeItem(key);
+        }
+      } catch {
+        // Ignore storage quota errors in restricted browsing modes
+      }
+    },
+    removeItem: function (key) {
+      try {
+        global.localStorage.removeItem(key);
+        global.sessionStorage.removeItem(key);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
+
+  /**
    * Creates or returns the shared Supabase client using public config only.
    */
   function getSupabaseClient() {
@@ -130,7 +169,8 @@
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true
+        detectSessionInUrl: true,
+        storage: authStorage
       }
     });
 
@@ -366,18 +406,36 @@
       };
     }
 
+    // With email-enumeration protection enabled, Supabase returns an empty identities array
+    // when the email is already registered (no duplicate email sent, no error thrown).
+    const maybeExisting = Boolean(
+      data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0
+    );
+
     return {
       user: null,
       session: null,
       needsEmailVerification: true,
+      maybeExistingAccount: maybeExisting,
       error: null
     };
   }
 
-  async function signInWithEmail(email, password) {
+  async function signInWithEmail(email, password, options) {
     const client = getSupabaseClient();
     if (!client) {
       return { error: new Error("Authentication service is not configured yet.") };
+    }
+
+    const remember = !(options && options.remember === false);
+    try {
+      if (remember) {
+        global.sessionStorage.removeItem(SESSION_ONLY_KEY);
+      } else {
+        global.sessionStorage.setItem(SESSION_ONLY_KEY, "1");
+      }
+    } catch {
+      // Ignore storage restrictions
     }
 
     const { data, error } = await client.auth.signInWithPassword({
@@ -465,8 +523,28 @@
     } catch {
       // Clear local profile even if network signOut fails
     }
+    try {
+      global.sessionStorage.removeItem(SESSION_ONLY_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     clearCachedUser();
     global.location.href = "index.html";
+  }
+
+  /**
+   * Checks whether a valid Supabase session is currently active (e.g. for password reset).
+   */
+  async function hasActiveSession() {
+    const client = getSupabaseClient();
+    if (!client) return false;
+    try {
+      const { data, error } = await client.auth.getSession();
+      if (error) return false;
+      return Boolean(data && data.session && data.session.user);
+    } catch {
+      return false;
+    }
   }
 
   /* ------------------------------------------------------------------------
@@ -802,6 +880,7 @@
   global.signInWithGoogle = signInWithGoogle;
   global.sendPasswordReset = sendPasswordReset;
   global.updatePassword = updatePassword;
+  global.hasActiveSession = hasActiveSession;
   global.getCurrentUser = getCurrentUser;
   global.saveUser = saveUser;
   global.logout = logout;
@@ -829,6 +908,7 @@
     signInWithGoogle: signInWithGoogle,
     sendPasswordReset: sendPasswordReset,
     updatePassword: updatePassword,
+    hasActiveSession: hasActiveSession,
     getCurrentUser: getCurrentUser,
     saveUser: saveUser,
     logout: logout,

@@ -62,6 +62,10 @@
     if (!client) {
       throw new Error("Tiffin subscription service is not configured yet.");
     }
+    const uid = await getAuthenticatedUserId(client);
+    if (!uid) {
+      throw new Error("Please log in to start a Daily Tiffin plan.");
+    }
 
     const payload = {
       idempotency_key: input.idempotencyKey || generateIdempotencyKey(),
@@ -96,7 +100,65 @@
   }
 
   /**
+   * Projects only customer-appropriate subscription fields (strips internal keys
+   * like idempotency_key & pause_processed_at while staying compatible with pre-008 DBs).
+   */
+  function mapCustomerPlan(row) {
+    if (!row || typeof row !== "object") return null;
+    const out = {
+      id: row.id,
+      plan_code: row.plan_code,
+      delivery_address: row.delivery_address,
+      delivery_time: row.delivery_time,
+      menu_date: row.menu_date,
+      plan_type: row.plan_type,
+      start_date: row.start_date,
+      weekdays: row.weekdays,
+      slots: row.slots,
+      per_day_price: row.per_day_price,
+      scheduled_days: row.scheduled_days,
+      total_price: row.total_price,
+      pause_from: row.pause_from,
+      pause_to: row.pause_to,
+      pause_status: row.pause_status,
+      payment_method: row.payment_method,
+      payment_status: row.payment_status,
+      status: row.status,
+      created_at: row.created_at
+    };
+    if (row.extended_days !== undefined) out.extended_days = row.extended_days;
+    if (row.extended_end_date !== undefined) out.extended_end_date = row.extended_end_date;
+    if (row.delivered_days !== undefined) out.delivered_days = row.delivered_days;
+    if (row.amount_collected !== undefined) out.amount_collected = row.amount_collected;
+    if (row.settlement_amount !== undefined) out.settlement_amount = row.settlement_amount;
+    if (row.balance_due !== undefined) out.balance_due = row.balance_due;
+    if (row.settled_at !== undefined) out.settled_at = row.settled_at;
+    return out;
+  }
+
+  // Explicit safe column lists (NEVER expose idempotency_key or pause_processed_at).
+  // Falls back cleanly to BASE list on pre-008 databases (error code 42703).
+  const SAFE_SUB_COLUMNS_008 = [
+    "id", "plan_code", "delivery_address", "delivery_time", "menu_date",
+    "plan_type", "start_date", "weekdays", "slots",
+    "per_day_price", "scheduled_days", "total_price",
+    "pause_from", "pause_to", "pause_status",
+    "extended_days", "extended_end_date", "delivered_days", "amount_collected",
+    "settlement_amount", "balance_due", "settled_at",
+    "payment_method", "payment_status", "status", "created_at"
+  ].join(", ");
+
+  const SAFE_SUB_COLUMNS_BASE = [
+    "id", "plan_code", "delivery_address", "delivery_time", "menu_date",
+    "plan_type", "start_date", "weekdays", "slots",
+    "per_day_price", "scheduled_days", "total_price",
+    "pause_from", "pause_to", "pause_status",
+    "payment_method", "payment_status", "status", "created_at"
+  ].join(", ");
+
+  /**
    * Lists the authenticated customer's tiffin subscriptions from Supabase (RLS-protected).
+   * Uses explicit safe columns (compatible with 009 column-level restrictions and pre-008 DBs).
    */
   async function listMyTiffinPlans() {
     const client = getClient();
@@ -104,16 +166,24 @@
     const uid = await getAuthenticatedUserId(client);
     if (!uid) return [];
 
-    const { data, error } = await client
+    let { data, error } = await client
       .from("tiffin_subscriptions")
-      .select(
-        "id, plan_code, delivery_address, delivery_time, menu_date, plan_type, start_date, weekdays, slots, per_day_price, scheduled_days, total_price, pause_from, pause_to, pause_status, payment_method, payment_status, status, created_at"
-      )
+      .select(SAFE_SUB_COLUMNS_008)
       .order("created_at", { ascending: false })
       .limit(30);
 
+    if (error && (error.code === "42703" || /column .* does not exist/i.test(error.message || ""))) {
+      const retry = await client
+        .from("tiffin_subscriptions")
+        .select(SAFE_SUB_COLUMNS_BASE)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      data = retry.data;
+      error = retry.error;
+    }
+
     if (error) throw error;
-    return data || [];
+    return (data || []).map(mapCustomerPlan).filter(Boolean);
   }
 
   /**

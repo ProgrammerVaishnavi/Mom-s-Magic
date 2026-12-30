@@ -61,14 +61,14 @@
     return s.startsWith(prefix) ? s.slice(prefix.length) : s;
   }
 
-  function buildThaliOptions(addonRows, fallbackOptions) {
-    const base = fallbackOptions || {
+  function buildThaliOptions(addonRows) {
+    const base = {
       rotis: { min: 0, max: 6, defaultQty: 2, pricePerExtra: 10 },
       rice: [],
       dal: { includedPrice: 0, types: [] },
       sabzi: [],
-      salad: { price: 15 },
-      curd: { price: 20 },
+      salad: { price: 0 },
+      curd: { price: 0 },
       addons: []
     };
 
@@ -124,12 +124,12 @@
     };
   }
 
-  function buildTiffinOptions(addonRows, fallbackOptions) {
-    const base = fallbackOptions || {
+  function buildTiffinOptions(addonRows) {
+    const base = {
       rotiTypes: [],
       rotiCount: { min: 0, max: 6, pricePerExtra: 10 },
       spiceLevels: [],
-      salad: { price: 15 },
+      salad: { price: 0 },
       achar: [],
       extras: [],
       planTypes: [
@@ -191,13 +191,15 @@
     let partnerLabel = "Home chef partner";
 
     (menuRows || []).forEach(function (row) {
+      // Never expose draft or unavailable menus even if active=true before RLS fix
+      if (row.status && row.status !== "published") return;
       if (row.partner_label) partnerLabel = row.partner_label;
       slots[row.slot] = {
         id: row.slot,
         title: row.title || row.slot,
         basePrice: Number(row.base_price) || 0,
         defaultRotiCount: Number(row.default_roti_count) || 0,
-        imageKey: row.image_key || row.slot,
+        imageKey: row.image_key || (row.slot === "salads-fruits" ? "salads" : row.slot),
         imageUrl: row.image_url || null,
         imageQuery: row.image_query || row.title || row.slot,
         description: row.description || "",
@@ -244,14 +246,8 @@
     return {
       dishes: dishes,
       addonRows: addonRows,
-      thaliOptions: buildThaliOptions(
-        addonRows,
-        typeof THALI_OPTIONS !== "undefined" ? THALI_OPTIONS : null
-      ),
-      tiffinOptions: buildTiffinOptions(
-        addonRows,
-        typeof TIFFIN_OPTIONS !== "undefined" ? TIFFIN_OPTIONS : null
-      )
+      thaliOptions: buildThaliOptions(addonRows),
+      tiffinOptions: buildTiffinOptions(addonRows)
     };
   }
 
@@ -291,10 +287,7 @@
 
     const menuRows = menuRes.data || [];
     const menu = mapTiffinMenuRows(menuRows, targetDate);
-    const tiffinOptions = buildTiffinOptions(
-      addonsRes.data || [],
-      typeof TIFFIN_OPTIONS !== "undefined" ? TIFFIN_OPTIONS : null
-    );
+    const tiffinOptions = buildTiffinOptions(addonsRes.data || []);
 
     return {
       menu: menu,

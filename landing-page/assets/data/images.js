@@ -6,6 +6,7 @@ const IMAGES = {
   "brunch": "assets/categories/brunch.jpg",
   "lunch": "assets/categories/lunch.jpg",
   "salads": "assets/categories/salads.jpg",
+  "salads-fruits": "assets/categories/salads.jpg",
   "fresh-fruits": "assets/categories/fresh-fruits.jpg",
   "evening-snacks": "assets/categories/evening-snacks.jpg",
   "dinner": "assets/categories/dinner.jpg",
