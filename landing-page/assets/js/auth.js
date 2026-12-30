@@ -856,7 +856,55 @@
     }
 
     bindGlobalDropdownListeners();
+    updateAuthAwareFooter(user);
     return user;
+  }
+
+  function updateAuthAwareFooter(user) {
+    document.querySelectorAll("footer .order-footer__links").forEach(function (list) {
+      // Remove any previously injected auth items
+      list.querySelectorAll("[data-auth-footer-item]").forEach(function (el) {
+        el.remove();
+      });
+
+      const loginLinks = list.querySelectorAll('a[href="login.html"], a[href="signup.html"]');
+      if (user) {
+        loginLinks.forEach(function (a) {
+          const li = a.closest("li");
+          if (li) li.hidden = true;
+        });
+
+        [
+          { text: "My Orders", href: "order.html#my-orders" },
+          { text: "My Tiffin Plan", href: "tiffin.html#my-plan" }
+        ].forEach(function (item) {
+          const li = document.createElement("li");
+          li.setAttribute("data-auth-footer-item", "1");
+          const a = document.createElement("a");
+          a.href = item.href;
+          a.textContent = item.text;
+          li.appendChild(a);
+          list.appendChild(li);
+        });
+
+        const outLi = document.createElement("li");
+        outLi.setAttribute("data-auth-footer-item", "1");
+        const outBtn = document.createElement("button");
+        outBtn.type = "button";
+        outBtn.className = "order-footer__logout-btn";
+        outBtn.textContent = "Log out";
+        outBtn.addEventListener("click", function () {
+          logout();
+        });
+        outLi.appendChild(outBtn);
+        list.appendChild(outLi);
+      } else {
+        loginLinks.forEach(function (a) {
+          const li = a.closest("li");
+          if (li) li.hidden = false;
+        });
+      }
+    });
   }
 
   function initAuthNav(options) {

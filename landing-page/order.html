@@ -368,16 +368,21 @@
     </section>
 
     <!-- =====================================================================
-         MY ORDERS HISTORY (placeholder backed by localStorage)
+         MY ORDERS HISTORY (RLS-protected Supabase order history)
          ===================================================================== -->
     <section class="history-section" id="my-orders" aria-labelledby="my-orders-heading" hidden>
       <div class="order-container">
         <div class="history-card">
           <div class="history-card__header">
-            <h2 class="history-card__title" id="my-orders-heading">My Orders</h2>
-            <p class="history-card__subtitle" id="my-orders-subtitle">Your order history</p>
+            <div>
+              <h2 class="history-card__title" id="my-orders-heading">My Orders</h2>
+              <p class="history-card__subtitle" id="my-orders-subtitle">Your recent homemade orders</p>
+            </div>
+            <button type="button" class="order-btn order-btn--soft order-btn--sm" id="my-orders-refresh-btn" hidden>
+              Refresh
+            </button>
           </div>
-          <p class="history-empty" id="my-orders-empty">No orders yet</p>
+          <div class="order-hist-state" id="my-orders-empty" role="status" aria-live="polite"></div>
           <div class="history-list" id="my-orders-list" hidden></div>
         </div>
       </div>

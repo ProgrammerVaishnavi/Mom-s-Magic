@@ -234,9 +234,79 @@
     }
   }
 
+  function renderHistoryStateCard(opts) {
+    if (!myOrdersEmpty) return;
+    myOrdersEmpty.innerHTML = "";
+    myOrdersEmpty.className = "order-hist-state";
+    if (opts.variant) myOrdersEmpty.classList.add("order-hist-state--" + opts.variant);
+
+    if (opts.icon === "bag") {
+      const iconWrap = document.createElement("div");
+      iconWrap.className = "order-hist-state__icon";
+      iconWrap.setAttribute("aria-hidden", "true");
+      iconWrap.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+        '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />' +
+        '<path d="M3 6h18" />' +
+        '<path d="M16 10a4 4 0 0 1-8 0" />' +
+        "</svg>";
+      myOrdersEmpty.appendChild(iconWrap);
+    }
+
+    const titleEl = document.createElement("p");
+    titleEl.className = "order-hist-state__title";
+    titleEl.textContent = opts.title || "";
+    myOrdersEmpty.appendChild(titleEl);
+
+    if (opts.message) {
+      const msgEl = document.createElement("p");
+      msgEl.className = "order-hist-state__text";
+      msgEl.textContent = opts.message;
+      myOrdersEmpty.appendChild(msgEl);
+    }
+
+    if (opts.actionLabel && opts.actionHref) {
+      const a = document.createElement("a");
+      a.className = "order-btn order-btn--primary order-btn--sm";
+      a.href = opts.actionHref;
+      a.textContent = opts.actionLabel;
+      myOrdersEmpty.appendChild(a);
+    } else if (opts.actionLabel && typeof opts.onAction === "function") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "order-btn order-btn--primary order-btn--sm";
+      btn.textContent = opts.actionLabel;
+      btn.addEventListener("click", opts.onAction);
+      myOrdersEmpty.appendChild(btn);
+    }
+
+    myOrdersEmpty.hidden = false;
+  }
+
+  function resolveOrderItemImage(item) {
+    if (!item) return "";
+    const dishId = item.dish_id ? String(item.dish_id) : "";
+    if (dishId && Array.isArray(menuDishes) && menuDishes.length > 0) {
+      const match = menuDishes.find(function (d) { return d.id === dishId; });
+      if (match && match.imagePath) return match.imagePath;
+    }
+    if (dishId && typeof IMAGES === "object" && IMAGES !== null && IMAGES[dishId]) {
+      return IMAGES[dishId];
+    }
+    const nameKey = String(item.dish_name || "").toLowerCase().trim();
+    if (nameKey && Array.isArray(menuDishes) && menuDishes.length > 0) {
+      const byName = menuDishes.find(function (d) {
+        return String(d.name || "").toLowerCase().trim() === nameKey;
+      });
+      if (byName && byName.imagePath) return byName.imagePath;
+    }
+    return "";
+  }
+
   async function renderOrderHistory(user) {
     if (!myOrdersSection || !myOrdersEmpty || !myOrdersList) return;
     const isHashTarget = window.location.hash === "#my-orders";
+    const refreshBtn = document.getElementById("my-orders-refresh-btn");
 
     if (!user && !isHashTarget) {
       myOrdersSection.hidden = true;
@@ -246,39 +316,81 @@
     myOrdersSection.hidden = false;
 
     if (!user) {
-      if (myOrdersSubtitle) {
-        myOrdersSubtitle.textContent = "Log in to view your order history";
-      }
-      myOrdersEmpty.textContent = "No orders yet — log in to see your orders.";
-      myOrdersEmpty.hidden = false;
+      if (myOrdersSubtitle) myOrdersSubtitle.textContent = "Sign in to track your homemade orders";
+      if (refreshBtn) refreshBtn.hidden = true;
       myOrdersList.hidden = true;
+      renderHistoryStateCard({
+        icon: "bag",
+        title: "Log in to view your orders",
+        message: "Sign in to see your order history, delivery details, and cancellation options.",
+        actionLabel: "Login",
+        actionHref: "login.html?next=order.html%23my-orders"
+      });
       return;
     }
 
     if (myOrdersSubtitle) {
-      myOrdersSubtitle.textContent = "Orders for " + user.email;
+      const first = typeof getFirstName === "function" ? getFirstName(user) : "";
+      myOrdersSubtitle.textContent = first
+        ? "Recent orders for " + first
+        : "Your recent homemade orders";
     }
-    myOrdersEmpty.textContent = "Loading your orders...";
-    myOrdersEmpty.hidden = false;
+    if (refreshBtn) {
+      refreshBtn.hidden = false;
+      refreshBtn.onclick = function () {
+        renderOrderHistory(loadUser() || user);
+      };
+    }
+
     myOrdersList.hidden = true;
     myOrdersList.innerHTML = "";
+    renderHistoryStateCard({
+      variant: "loading",
+      title: "Loading your orders...",
+      message: "Fetching your latest order history securely."
+    });
 
     let orders = [];
     try {
-      if (typeof MomsMagicOrdersAPI !== "undefined") {
-        orders = await MomsMagicOrdersAPI.listMyOrders();
+      if (typeof MomsMagicOrdersAPI === "undefined") {
+        const err = new Error("Order service unavailable.");
+        err.code = "CLIENT_UNAVAILABLE";
+        throw err;
       }
-    } catch {
-      myOrdersEmpty.textContent = "Could not load orders right now. Please refresh to retry.";
-      myOrdersEmpty.hidden = false;
+      orders = await MomsMagicOrdersAPI.listMyOrders();
+    } catch (err) {
       myOrdersList.hidden = true;
+      if (err && err.code === "UNAUTHENTICATED") {
+        renderHistoryStateCard({
+          icon: "bag",
+          title: "Session expired — please log in again",
+          message: "Log in to securely access your order history.",
+          actionLabel: "Login",
+          actionHref: "login.html?next=order.html%23my-orders"
+        });
+      } else {
+        renderHistoryStateCard({
+          variant: "error",
+          title: "Could not load your orders",
+          message: "There was a problem reaching the server. Please try again.",
+          actionLabel: "Retry",
+          onAction: function () {
+            renderOrderHistory(loadUser() || user);
+          }
+        });
+      }
       return;
     }
 
-    if (orders.length === 0) {
-      myOrdersEmpty.textContent = "No orders yet";
-      myOrdersEmpty.hidden = false;
+    if (!Array.isArray(orders) || orders.length === 0) {
       myOrdersList.hidden = true;
+      renderHistoryStateCard({
+        icon: "bag",
+        title: "No orders yet",
+        message: "When you place an order, you'll be able to track its status and details right here.",
+        actionLabel: "Explore Menu",
+        actionHref: "explore.html"
+      });
       return;
     }
 
@@ -286,37 +398,22 @@
     myOrdersList.hidden = false;
 
     orders.forEach(function (order) {
-      const card = document.createElement("div");
-      card.className = "history-item";
+      const card = document.createElement("article");
+      card.className = "order-hist-card";
 
-      const top = document.createElement("div");
-      top.className = "history-item__top";
+      /* Header row: Order ID + Date | Status badge */
+      const head = document.createElement("div");
+      head.className = "order-hist-card__head";
 
-      const dateEl = document.createElement("span");
-      dateEl.className = "history-item__date";
-      const code = order.order_code || order.id || "";
-      dateEl.textContent = formatOrderDate(order.created_at) + (code ? " · " + code : "");
-
-      const totalEl = document.createElement("span");
-      totalEl.className = "history-item__total";
-      totalEl.textContent = formatINR(order.total_amount || order.subtotal || 0);
-
-      top.appendChild(dateEl);
-      top.appendChild(totalEl);
-
-      const itemsEl = document.createElement("p");
-      itemsEl.className = "history-item__items";
-      const itemsText = Array.isArray(order.order_items)
-        ? order.order_items
-            .map(function (it) {
-              return (it.quantity || 1) + "× " + (it.dish_name || "Dish");
-            })
-            .join(", ")
-        : "";
-      itemsEl.textContent = itemsText || "Order items";
-
-      const metaRow = document.createElement("div");
-      metaRow.className = "history-item__meta";
+      const idGroup = document.createElement("div");
+      const codeEl = document.createElement("p");
+      codeEl.className = "order-hist-card__code";
+      codeEl.textContent = order.order_code || ("Order #" + String(order.id || "").slice(0, 8));
+      const dateEl = document.createElement("p");
+      dateEl.className = "order-hist-card__date";
+      dateEl.textContent = formatOrderDate(order.created_at);
+      idGroup.appendChild(codeEl);
+      idGroup.appendChild(dateEl);
 
       const statusKey = String(order.order_status || "pending").toLowerCase();
       const statusBadge = document.createElement("span");
@@ -326,23 +423,123 @@
           ? MomsMagicOrdersAPI.formatStatusLabel(statusKey)
           : statusKey;
 
+      head.appendChild(idGroup);
+      head.appendChild(statusBadge);
+
+      /* Ordered food items list with thumbnails */
+      const itemsWrap = document.createElement("div");
+      itemsWrap.className = "order-hist-items";
+      const items = Array.isArray(order.order_items) ? order.order_items : [];
+      items.forEach(function (it) {
+        const row = document.createElement("div");
+        row.className = "order-hist-item-row";
+
+        const thumbWrap = document.createElement("span");
+        thumbWrap.className = "order-hist-thumb";
+        const imgSrc = resolveOrderItemImage(it);
+        if (imgSrc) {
+          const img = document.createElement("img");
+          img.src = imgSrc;
+          img.alt = it.dish_name || "Dish";
+          img.loading = "lazy";
+          img.addEventListener("error", function () {
+            thumbWrap.innerHTML = "";
+            thumbWrap.textContent = String(it.dish_name || "M").charAt(0).toUpperCase();
+          });
+          thumbWrap.appendChild(img);
+        } else {
+          thumbWrap.textContent = String(it.dish_name || "M").charAt(0).toUpperCase();
+        }
+
+        const label = document.createElement("span");
+        label.className = "order-hist-item-row__name";
+        label.textContent = (it.quantity || 1) + "× " + (it.dish_name || "Dish");
+
+        const linePrice = document.createElement("span");
+        linePrice.className = "order-hist-item-row__price";
+        const amt = it.line_total_price !== undefined
+          ? it.line_total_price
+          : (it.unit_total_price || 0) * (it.quantity || 1);
+        linePrice.textContent = amt > 0 ? formatINR(amt) : "";
+
+        row.appendChild(thumbWrap);
+        row.appendChild(label);
+        if (linePrice.textContent) row.appendChild(linePrice);
+        itemsWrap.appendChild(row);
+      });
+
+      /* Address & payment summary */
+      const metaBlock = document.createElement("div");
+      metaBlock.className = "order-hist-card__meta";
+
+      if (order.delivery_address) {
+        const addrEl = document.createElement("p");
+        addrEl.className = "order-hist-card__addr";
+        addrEl.textContent = "Delivery: " + order.delivery_address;
+        metaBlock.appendChild(addrEl);
+      }
+
+      const totalsRow = document.createElement("div");
+      totalsRow.className = "order-hist-card__totals";
       const payEl = document.createElement("span");
       payEl.className = "history-item__payment";
       payEl.textContent = "Cash on Delivery · " + (order.payment_status === "paid" ? "Paid" : "Pay on delivery");
+      const totalEl = document.createElement("strong");
+      totalEl.className = "history-item__total";
+      totalEl.textContent = formatINR(order.total_amount || order.subtotal || 0);
+      totalsRow.appendChild(payEl);
+      totalsRow.appendChild(totalEl);
+      metaBlock.appendChild(totalsRow);
 
-      metaRow.appendChild(statusBadge);
-      metaRow.appendChild(payEl);
+      /* Expandable Details panel */
+      const detailsPanel = document.createElement("div");
+      detailsPanel.className = "order-hist-details";
+      detailsPanel.hidden = true;
+      const breakdownRows = [
+        ["Items subtotal", formatINR(order.subtotal || 0)],
+        ["Delivery fee", (order.delivery_fee || 0) === 0 ? "Free" : formatINR(order.delivery_fee)]
+      ];
+      if ((order.tip_amount || 0) > 0) {
+        breakdownRows.push(["Tip", formatINR(order.tip_amount)]);
+      }
+      breakdownRows.push(["Total payable", formatINR(order.total_amount || order.subtotal || 0)]);
+      breakdownRows.forEach(function (pair) {
+        const r = document.createElement("div");
+        r.className = "order-hist-details__row";
+        const k = document.createElement("span");
+        k.textContent = pair[0];
+        const v = document.createElement("strong");
+        v.textContent = pair[1];
+        r.appendChild(k);
+        r.appendChild(v);
+        detailsPanel.appendChild(r);
+      });
 
-      /* 10-minute cancellation window for individual orders */
+      /* Footer actions: View Details + Cancel Order when eligible */
+      const actionsRow = document.createElement("div");
+      actionsRow.className = "order-hist-card__actions";
+
+      const detailsBtn = document.createElement("button");
+      detailsBtn.type = "button";
+      detailsBtn.className = "order-btn order-btn--soft order-btn--sm";
+      detailsBtn.setAttribute("aria-expanded", "false");
+      detailsBtn.textContent = "View Details";
+      detailsBtn.addEventListener("click", function () {
+        const isOpen = !detailsPanel.hidden;
+        detailsPanel.hidden = isOpen;
+        detailsBtn.setAttribute("aria-expanded", String(!isOpen));
+        detailsBtn.textContent = isOpen ? "View Details" : "Hide Details";
+      });
+      actionsRow.appendChild(detailsBtn);
+
       const canUseCancelRule = typeof MomsMagicDelivery !== "undefined";
       const withinWindow = canUseCancelRule && MomsMagicDelivery.canCancelOrder(order.created_at);
       if (statusKey === "pending" || statusKey === "confirmed") {
         if (withinWindow) {
           const cancelBtn = document.createElement("button");
           cancelBtn.type = "button";
-          cancelBtn.className = "order-btn order-btn--outline order-btn--sm";
-          cancelBtn.style.marginLeft = "auto";
-          cancelBtn.textContent = "Cancel order";
+          cancelBtn.className = "order-btn order-btn--outline order-btn--sm order-hist-cancel-btn";
+          cancelBtn.textContent = "Cancel Order";
           cancelBtn.addEventListener("click", async function () {
             cancelBtn.disabled = true;
             cancelBtn.textContent = "Cancelling...";
@@ -355,19 +552,20 @@
               renderOrderHistory(user);
             }
           });
-          metaRow.appendChild(cancelBtn);
+          actionsRow.appendChild(cancelBtn);
         } else {
           const closedEl = document.createElement("span");
           closedEl.className = "history-item__payment";
-          closedEl.style.marginLeft = "auto";
           closedEl.textContent = "Cancellation window closed.";
-          metaRow.appendChild(closedEl);
+          actionsRow.appendChild(closedEl);
         }
       }
 
-      card.appendChild(top);
-      card.appendChild(itemsEl);
-      card.appendChild(metaRow);
+      card.appendChild(head);
+      card.appendChild(itemsWrap);
+      card.appendChild(metaBlock);
+      card.appendChild(detailsPanel);
+      card.appendChild(actionsRow);
       myOrdersList.appendChild(card);
     });
   }
@@ -2098,6 +2296,8 @@
           return;
         }
         applyCatalogToUI(result.dishes, result.thaliOptions);
+        const curUser = loadUser();
+        if (curUser) renderOrderHistory(curUser);
       } catch (err) {
         const detail = err && err.code === "42501"
           ? "Database read access isn't enabled yet. Run supabase/migrations/003_grants.sql in Supabase SQL Editor, then click Retry."

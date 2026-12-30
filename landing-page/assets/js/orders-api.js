@@ -212,23 +212,44 @@
 
   /**
    * Fetches the authenticated customer's orders + items from Supabase (RLS-protected).
+   * Throws structured errors when client is unavailable or session is missing/expired,
+   * so the UI NEVER confuses an API/session failure with an empty order history.
    */
   async function listMyOrders() {
     const client = getClient();
-    if (!client) return [];
+    if (!client) {
+      const err = new Error("Order service is temporarily unavailable.");
+      err.code = "CLIENT_UNAVAILABLE";
+      throw err;
+    }
     const uid = await getAuthenticatedUserId(client);
-    if (!uid) return [];
+    if (!uid) {
+      const err = new Error("Please log in to view your orders.");
+      err.code = "UNAUTHENTICATED";
+      throw err;
+    }
 
-    const { data, error } = await client
+    let res = await client
       .from("orders")
       .select(
-        "id, order_code, subtotal, tip_amount, delivery_fee, total_amount, payment_method, payment_status, order_status, delivery_address, created_at, order_items ( dish_name, quantity, unit_total_price, line_total_price )"
+        "id, order_code, subtotal, tip_amount, delivery_fee, total_amount, payment_method, payment_status, order_status, delivery_address, created_at, order_items ( dish_id, dish_name, quantity, unit_total_price, line_total_price )"
       )
       .order("created_at", { ascending: false })
       .limit(30);
 
-    if (error) throw error;
-    return data || [];
+    // Fallback if dish_id column isn't exposed on older schemas
+    if (res.error && isUndefinedColumnError(res.error)) {
+      res = await client
+        .from("orders")
+        .select(
+          "id, order_code, subtotal, tip_amount, delivery_fee, total_amount, payment_method, payment_status, order_status, delivery_address, created_at, order_items ( dish_name, quantity, unit_total_price, line_total_price )"
+        )
+        .order("created_at", { ascending: false })
+        .limit(30);
+    }
+
+    if (res.error) throw res.error;
+    return res.data || [];
   }
 
   /**
