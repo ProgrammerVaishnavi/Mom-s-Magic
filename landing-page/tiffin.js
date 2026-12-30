@@ -1406,10 +1406,15 @@
     }
 
     const addressVal = addressInput ? addressInput.value.trim() : "";
+    const tiffinAddrOutside = Boolean(selectedTiffinAddress && selectedTiffinAddress.inLucknow === false);
+    const tiffinAddrConfirmedLucknow = Boolean(selectedTiffinAddress && selectedTiffinAddress.inLucknow === true);
     if (!addressVal) {
-      addressErrorEl.textContent = "Please enter your delivery address.";
+      addressErrorEl.textContent = "Please select or add a delivery address.";
       valid = false;
-    } else if (typeof MomsMagicLocation !== "undefined" && MomsMagicLocation.isDeliveryBlocked()) {
+    } else if (tiffinAddrOutside) {
+      addressErrorEl.textContent = "We currently deliver only in Lucknow. Please select a Lucknow address.";
+      valid = false;
+    } else if (!tiffinAddrConfirmedLucknow && typeof MomsMagicLocation !== "undefined" && MomsMagicLocation.isDeliveryBlocked()) {
       addressErrorEl.textContent = MomsMagicLocation.getDeliveryBlockMessage();
       valid = false;
     }
@@ -1622,7 +1627,143 @@
     updateSummary();
   }
 
+  /* Shared regular food cart drawer (kept strictly separate from tiffin subscription pricing) */
+  const tiffinFoodCart =
+    typeof MomsMagicCheckout !== "undefined" && typeof MomsMagicCheckout.mountStandalone === "function"
+      ? MomsMagicCheckout.mountStandalone({
+          pageName: "tiffin.html",
+          openBtns: [
+            document.getElementById("cart-open-btn"),
+            document.getElementById("cart-open-btn-mobile")
+          ].filter(Boolean),
+          getUser: loadUser,
+          formatINR: formatINR,
+          showToast: showToast
+        })
+      : null;
+
+  /* Shared saved-address card & map editor integration for tiffin subscription */
   const tiffinAddrPickerBtn = document.getElementById("tiffin-open-addr-picker");
+  const tiffinSelectedAddrEl = document.getElementById("tiffin-selected-addr");
+  let selectedTiffinAddress = null;
+  let tiffinCachedAddresses = [];
+
+  function renderTiffinSelectedAddress() {
+    if (addressInput) {
+      addressInput.value = selectedTiffinAddress ? (selectedTiffinAddress.address || "") : "";
+    }
+    if (tiffinAddrPickerBtn) {
+      tiffinAddrPickerBtn.textContent = selectedTiffinAddress ? "Change Address" : "Add / Choose Address";
+    }
+    if (!tiffinSelectedAddrEl) return;
+    tiffinSelectedAddrEl.innerHTML = "";
+
+    if (!selectedTiffinAddress) {
+      const empty = document.createElement("p");
+      empty.className = "mm-selected-addr-empty";
+      empty.textContent =
+        tiffinCachedAddresses.length > 0
+          ? "Choose a saved delivery address to continue."
+          : "No delivery address selected yet. Choose a saved address or add one on the map.";
+      tiffinSelectedAddrEl.appendChild(empty);
+      return;
+    }
+
+    const card = document.createElement("div");
+    card.className = "mm-selected-addr-card";
+
+    const iconWrap = document.createElement("span");
+    iconWrap.className = "mm-selected-addr-card__icon";
+    if (typeof MomsMagicCheckout !== "undefined" && typeof MomsMagicCheckout.buildAddressIcon === "function") {
+      iconWrap.appendChild(MomsMagicCheckout.buildAddressIcon(selectedTiffinAddress.label || "Home"));
+    }
+
+    const info = document.createElement("div");
+    info.className = "mm-selected-addr-card__info";
+
+    const top = document.createElement("div");
+    top.className = "mm-selected-addr-card__top";
+
+    const labelEl = document.createElement("span");
+    labelEl.className = "mm-selected-addr-card__label";
+    labelEl.textContent = selectedTiffinAddress.label || "Home";
+    top.appendChild(labelEl);
+
+    if (selectedTiffinAddress.inLucknow === true) {
+      const badge = document.createElement("span");
+      badge.className = "mm-addr-badge mm-addr-badge--in";
+      badge.textContent = "Lucknow";
+      top.appendChild(badge);
+    } else if (selectedTiffinAddress.inLucknow === false) {
+      const badge = document.createElement("span");
+      badge.className = "mm-addr-badge mm-addr-badge--out";
+      badge.textContent = "Outside Lucknow";
+      top.appendChild(badge);
+    }
+
+    const textEl = document.createElement("p");
+    textEl.className = "mm-selected-addr-card__text";
+    textEl.textContent = selectedTiffinAddress.address || "";
+
+    info.appendChild(top);
+    info.appendChild(textEl);
+
+    if (selectedTiffinAddress.name || selectedTiffinAddress.phone) {
+      const contactEl = document.createElement("p");
+      contactEl.className = "mm-selected-addr-card__contact";
+      contactEl.textContent = [selectedTiffinAddress.name, selectedTiffinAddress.phone].filter(Boolean).join(" · ");
+      info.appendChild(contactEl);
+    }
+
+    card.appendChild(iconWrap);
+    card.appendChild(info);
+    tiffinSelectedAddrEl.appendChild(card);
+  }
+
+  function applyTiffinAddress(addr, syncSharedCart) {
+    selectedTiffinAddress = addr || null;
+    if (addressErrorEl && addr) addressErrorEl.textContent = "";
+    renderTiffinSelectedAddress();
+    if (syncSharedCart !== false && tiffinFoodCart && typeof tiffinFoodCart.setSelectedAddress === "function") {
+      tiffinFoodCart.setSelectedAddress(addr || null);
+    }
+  }
+
+  async function refreshTiffinAddresses() {
+    const user = loadUser();
+    if (!user || typeof MomsMagicOrdersAPI === "undefined") {
+      tiffinCachedAddresses = [];
+      selectedTiffinAddress = null;
+      renderTiffinSelectedAddress();
+      return;
+    }
+    try {
+      const list = await MomsMagicOrdersAPI.listAddresses();
+      tiffinCachedAddresses = Array.isArray(list) ? list : [];
+      let preferredId = null;
+      try {
+        const draftRaw = localStorage.getItem("momsMagicCheckoutDraft");
+        const draft = draftRaw ? JSON.parse(draftRaw) : null;
+        if (draft && (!draft.userId || draft.userId === user.id) && draft.selectedAddressId) {
+          preferredId = draft.selectedAddressId;
+        }
+      } catch {}
+      const match = preferredId
+        ? tiffinCachedAddresses.find(function (a) { return a.id === preferredId; })
+        : null;
+      if (match) {
+        applyTiffinAddress(match, false);
+      } else if (tiffinCachedAddresses.length > 0) {
+        applyTiffinAddress(tiffinCachedAddresses[0], false);
+      } else {
+        selectedTiffinAddress = null;
+        renderTiffinSelectedAddress();
+      }
+    } catch {
+      renderTiffinSelectedAddress();
+    }
+  }
+
   if (tiffinAddrPickerBtn) {
     tiffinAddrPickerBtn.addEventListener("click", function () {
       const user = loadUser();
@@ -1632,15 +1773,42 @@
       }
       if (typeof MomsMagicAddressManager !== "undefined") {
         MomsMagicAddressManager.openSavedPicker({
+          selectedId: selectedTiffinAddress ? selectedTiffinAddress.id : null,
           onSelect: function (addr) {
-            if (addressInput) addressInput.value = addr.address || "";
-            if (addressErrorEl) addressErrorEl.textContent = "";
+            if (!addr) return;
+            const idx = tiffinCachedAddresses.findIndex(function (a) { return a.id === addr.id; });
+            if (idx >= 0) tiffinCachedAddresses[idx] = addr;
+            else tiffinCachedAddresses.unshift(addr);
+            applyTiffinAddress(addr, true);
+          },
+          onChange: function (list) {
+            tiffinCachedAddresses = Array.isArray(list) ? list : [];
+            if (!selectedTiffinAddress && tiffinCachedAddresses.length > 0) {
+              applyTiffinAddress(tiffinCachedAddresses[0], true);
+            } else if (selectedTiffinAddress) {
+              const match = tiffinCachedAddresses.find(function (a) { return a.id === selectedTiffinAddress.id; });
+              applyTiffinAddress(match || tiffinCachedAddresses[0] || null, true);
+            } else {
+              renderTiffinSelectedAddress();
+            }
           }
         });
       }
     });
   }
 
+  window.addEventListener("momsMagicAuthChanged", function () {
+    refreshTiffinAddresses();
+  });
+
+  window.addEventListener("storage", function (e) {
+    if (e.key === "momsMagicCheckoutDraft") {
+      refreshTiffinAddresses();
+    }
+  });
+
+  renderTiffinSelectedAddress();
+  refreshTiffinAddresses();
   renderPlanHistory(activeUser);
   loadTiffinMenuFromDatabase();
 
