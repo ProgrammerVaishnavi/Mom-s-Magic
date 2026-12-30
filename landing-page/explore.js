@@ -585,7 +585,8 @@
     updateCustomisePrice();
 
     customiseBackdrop.hidden = false;
-    document.body.style.overflow = "hidden";
+    if (typeof MomsMagicCheckout !== "undefined") MomsMagicCheckout.syncScrollLock();
+    else document.body.style.overflow = "hidden";
     customiseCloseBtn.focus();
   }
 
@@ -593,9 +594,8 @@
     customiseBackdrop.hidden = true;
     activeDish = null;
     customState = null;
-    if (!cartDrawer.classList.contains("is-open")) {
-      document.body.style.overflow = "";
-    }
+    if (typeof MomsMagicCheckout !== "undefined") MomsMagicCheckout.syncScrollLock();
+    else if (!cartDrawer.classList.contains("is-open")) document.body.style.overflow = "";
   }
 
   function renderCustomiseOptions() {
@@ -846,79 +846,14 @@
       });
     }
 
+    if (checkoutCtrl) checkoutCtrl.resetIdempotencyKey();
     pendingIdempotencyKey = null;
     saveCart();
     renderCart();
   }
 
-  function updateCartQty(key, delta) {
-    const item = cart.find(function (entry) {
-      return entry.key === key;
-    });
-    if (!item) return;
-
-    item.qty += delta;
-    if (item.qty <= 0) {
-      cart = cart.filter(function (entry) {
-        return entry.key !== key;
-      });
-    }
-
-    saveCart();
-    renderCart();
-  }
-
-  function removeFromCart(key) {
-    cart = cart.filter(function (entry) {
-      return entry.key !== key;
-    });
-    saveCart();
-    renderCart();
-  }
-
-  function renderCart() {
-    const totalCount = cart.reduce(function (sum, item) {
-      return sum + item.qty;
-    }, 0);
-    const subtotal = cart.reduce(function (sum, item) {
-      return sum + item.unitPrice * item.qty;
-    }, 0);
-
-    cartCountBadges.forEach(function (badge) {
-      badge.textContent = String(totalCount);
-    });
-
-    const deliveryFee =
-      typeof MomsMagicDelivery !== "undefined"
-        ? MomsMagicDelivery.getDeliveryFee(subtotal)
-        : 0;
-    const isFree = deliveryFee === 0;
-    const grandTotal = subtotal + deliveryFee;
-    const deliveryLabel = isFree ? "Delivery: Free" : "Delivery fee: " + formatINR(deliveryFee);
-
-    cartSubtotalEl.textContent = formatINR(grandTotal);
-    const ci = document.getElementById("checkout-items-total");
-    const cdl = document.getElementById("checkout-delivery-label");
-    const cdv = document.getElementById("checkout-delivery-value");
-    const cgt = document.getElementById("checkout-grand-total");
-    if (ci) ci.textContent = formatINR(subtotal);
-    if (cdl) cdl.textContent = deliveryLabel;
-    if (cdv) cdv.textContent = isFree ? "Free" : formatINR(deliveryFee);
-    if (cgt) cgt.textContent = formatINR(grandTotal);
+  function renderCartItemsDOM() {
     cartItemsEl.innerHTML = "";
-
-    const isConfirmVisible = !orderConfirmation.hidden;
-
-    if (cart.length === 0) {
-      cartEmptyEl.hidden = isConfirmVisible;
-      cartFooterEl.hidden = true;
-      checkoutForm.hidden = true;
-      return;
-    }
-
-    orderConfirmation.hidden = true;
-    cartEmptyEl.hidden = true;
-    cartFooterEl.hidden = false;
 
     cart.forEach(function (item) {
       const card = document.createElement("div");
@@ -1026,39 +961,65 @@
     });
   }
 
+  const checkoutCtrl =
+    typeof MomsMagicCheckout !== "undefined"
+      ? MomsMagicCheckout.create({
+          pageName: "explore.html",
+          openBtns: cartOpenBtns,
+          getCart: function () { return cart; },
+          clearCart: function () {
+            cart = [];
+            saveCart();
+          },
+          saveCart: saveCart,
+          renderCartItems: renderCartItemsDOM,
+          getUser: loadUser,
+          formatINR: formatINR,
+          showToast: showToast
+        })
+      : null;
+
+  function renderCart() {
+    if (checkoutCtrl) {
+      checkoutCtrl.render();
+      return;
+    }
+    renderCartItemsDOM();
+  }
+
   function openCartDrawer() {
-    cartBackdrop.hidden = false;
-    cartDrawer.classList.add("is-open");
-    cartDrawer.setAttribute("aria-hidden", "false");
-    cartOpenBtns.forEach(function (btn) {
-      btn.setAttribute("aria-expanded", "true");
-    });
-    document.body.style.overflow = "hidden";
-    renderCart();
+    if (checkoutCtrl) checkoutCtrl.openDrawer();
   }
 
   function closeCartDrawer() {
-    cartBackdrop.hidden = true;
-    cartDrawer.classList.remove("is-open");
-    cartDrawer.setAttribute("aria-hidden", "true");
-    cartOpenBtns.forEach(function (btn) {
-      btn.setAttribute("aria-expanded", "false");
-    });
-    if (customiseBackdrop.hidden) {
-      document.body.style.overflow = "";
-    }
+    if (checkoutCtrl) checkoutCtrl.closeDrawer();
   }
 
-  function prefillCheckoutFromUser() {
-    const user = loadUser();
-    if (user) {
-      if (user.name && !checkoutName.value) {
-        checkoutName.value = user.name;
-      }
-      if (checkoutEmail && user.email && !checkoutEmail.value) {
-        checkoutEmail.value = user.email;
-      }
+  function updateCartQty(key, delta) {
+    const item = cart.find(function (entry) {
+      return entry.key === key;
+    });
+    if (!item) return;
+
+    item.qty += delta;
+    if (item.qty <= 0) {
+      cart = cart.filter(function (entry) {
+        return entry.key !== key;
+      });
     }
+
+    if (checkoutCtrl) checkoutCtrl.resetIdempotencyKey();
+    saveCart();
+    renderCart();
+  }
+
+  function removeFromCart(key) {
+    cart = cart.filter(function (entry) {
+      return entry.key !== key;
+    });
+    if (checkoutCtrl) checkoutCtrl.resetIdempotencyKey();
+    saveCart();
+    renderCart();
   }
 
   /* ------------------------------------------------------------------------
@@ -1224,134 +1185,25 @@
     closeCustomiseModal();
   });
 
-  /* Cart Drawer Controls */
+  /* Cart Drawer Controls (handled by MomsMagicCheckout) */
   cartOpenBtns.forEach(function (btn) {
     btn.addEventListener("click", openCartDrawer);
   });
-  cartCloseBtn.addEventListener("click", closeCartDrawer);
-  cartBackdrop.addEventListener("click", closeCartDrawer);
 
-  checkoutToggleBtn.addEventListener("click", function () {
-    if (cart.length === 0) return;
-    if (!loadUser()) {
-      saveCart();
-      window.location.href = "login.html?next=explore.html";
-      return;
-    }
-    checkoutForm.hidden = false;
-    orderConfirmation.hidden = true;
-    prefillCheckoutFromUser();
-    checkoutForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  });
-
-  checkoutForm.addEventListener("submit", function (event) {
-    event.preventDefault();
-
-    checkoutNameError.textContent = "";
-    checkoutEmailError.textContent = "";
-    checkoutPhoneError.textContent = "";
-    checkoutAddressError.textContent = "";
-
-    const nameVal = checkoutName.value.trim();
-    const emailVal = checkoutEmail.value.trim();
-    const phoneDigits = checkoutPhone.value.replace(/\D/g, "");
-    const addressVal = checkoutAddress.value.trim();
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-    let valid = true;
-    if (!nameVal) {
-      checkoutNameError.textContent = "Please enter your name.";
-      valid = false;
-    }
-    if (emailVal && !emailPattern.test(emailVal)) {
-      checkoutEmailError.textContent = "Please enter a valid email address.";
-      valid = false;
-    }
-    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
-      checkoutPhoneError.textContent = "Please enter a valid phone number.";
-      valid = false;
-    }
-    if (!addressVal) {
-      checkoutAddressError.textContent = "Please enter your delivery address.";
-      valid = false;
-    } else if (typeof MomsMagicLocation !== "undefined" && MomsMagicLocation.isDeliveryBlocked()) {
-      checkoutAddressError.textContent = MomsMagicLocation.getDeliveryBlockMessage();
-      valid = false;
-    }
-
-    if (!valid || isPlacingOrder) return;
-
-    const currentUser = loadUser();
-    if (!currentUser) {
-      saveCart();
-      window.location.href = "login.html?next=explore.html";
-      return;
-    }
-    const submitBtn = document.getElementById("checkout-submit-btn");
-    const submitError = document.getElementById("checkout-submit-error");
-    if (submitError) submitError.textContent = "";
-
-    if (!pendingIdempotencyKey && typeof MomsMagicOrdersAPI !== "undefined") {
-      pendingIdempotencyKey = MomsMagicOrdersAPI.generateIdempotencyKey();
-    }
-
-    isPlacingOrder = true;
-    const origLabel = submitBtn ? submitBtn.textContent : "";
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Placing order...";
-    }
-
-    (async function () {
-      try {
-        const result = await MomsMagicOrdersAPI.placeOrder({
-          idempotencyKey: pendingIdempotencyKey,
-          customerName: nameVal,
-          customerEmail: emailVal || (currentUser ? currentUser.email : ""),
-          customerPhone: checkoutPhone.value.trim(),
-          deliveryAddress: addressVal,
-          tipAmount: 0,
-          cartItems: cart
-        });
-
-        pendingIdempotencyKey = null;
-        cart = [];
-        saveCart();
-        checkoutForm.reset();
-        checkoutForm.hidden = true;
-        orderConfirmationText.textContent =
-          "Thank you, " +
-          nameVal +
-          "! Order " +
-          result.order_code +
-          " (" +
-          formatINR(result.total_amount) +
-          ", Cash on Delivery · Status: " +
-          MomsMagicOrdersAPI.formatStatusLabel(result.order_status) +
-          ") has been placed" +
-          (currentUser ? " and added to My Orders." : ".");
-        orderConfirmation.hidden = false;
-        renderCart();
-      } catch (err) {
-        if (submitError) {
-          submitError.textContent =
-            (err && err.message) || "Could not place order. Please try again.";
-        }
-      } finally {
-        isPlacingOrder = false;
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.textContent = origLabel || "Place Order (Cash on Delivery)";
-        }
-      }
-    })();
-  });
-
-  /* Escape key closes overlays */
+  /* Escape key closes topmost overlay only */
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
-    if (!customiseBackdrop.hidden) closeCustomiseModal();
-    if (cartDrawer.classList.contains("is-open")) closeCartDrawer();
+    if (typeof MomsMagicCheckout !== "undefined" && MomsMagicCheckout.isAnyAddressModalOpen()) {
+      return;
+    }
+    if (!customiseBackdrop.hidden) {
+      closeCustomiseModal();
+      return;
+    }
+    if (cartDrawer.classList.contains("is-open")) {
+      closeCartDrawer();
+      return;
+    }
     if (menuToggle && menuLinks && menuLinks.classList.contains("is-open")) {
       menuToggle.setAttribute("aria-expanded", "false");
       menuLinks.classList.remove("is-open");
@@ -1470,28 +1322,6 @@
     if (exploreGridEl) {
       exploreGridEl.textContent = "Menu service is unavailable right now. Please refresh the page.";
     }
-  }
-
-  const exploreAddrPickerBtn = document.getElementById("explore-open-addr-picker");
-  if (exploreAddrPickerBtn) {
-    exploreAddrPickerBtn.addEventListener("click", function () {
-      const user = loadUser();
-      if (!user) {
-        saveCart();
-        window.location.href = "login.html?next=explore.html";
-        return;
-      }
-      if (typeof MomsMagicAddressManager !== "undefined") {
-        MomsMagicAddressManager.openSavedPicker({
-          onSelect: function (addr) {
-            if (checkoutAddress) checkoutAddress.value = addr.address || "";
-            if (checkoutName && addr.name) checkoutName.value = addr.name;
-            if (checkoutPhone && addr.phone) checkoutPhone.value = addr.phone;
-            if (checkoutAddressError) checkoutAddressError.textContent = "";
-          }
-        });
-      }
-    });
   }
 
   renderCategoryTabs();

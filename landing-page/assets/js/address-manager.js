@@ -425,10 +425,28 @@
     return backdrop;
   }
 
+  function restoreBodyScroll() {
+    if (global.MomsMagicCheckout && typeof global.MomsMagicCheckout.syncScrollLock === "function") {
+      global.MomsMagicCheckout.syncScrollLock();
+      return;
+    }
+    const cartDrawer = document.getElementById("cart-drawer");
+    const customise = document.getElementById("customise-backdrop");
+    const mapEd = document.getElementById("mm-map-backdrop");
+    const picker = document.getElementById("mm-picker-backdrop");
+    const locked = Boolean(
+      (cartDrawer && cartDrawer.classList.contains("is-open")) ||
+      (customise && !customise.hidden) ||
+      (mapEd && !mapEd.hidden) ||
+      (picker && !picker.hidden)
+    );
+    document.body.style.overflow = locked ? "hidden" : "";
+  }
+
   function closeEditor() {
     const backdrop = document.getElementById("mm-map-backdrop");
     if (backdrop) backdrop.hidden = true;
-    document.body.style.overflow = "";
+    restoreBodyScroll();
     if (editorState && editorState.revTimer) clearTimeout(editorState.revTimer);
     if (editorState && editorState.searchTimer) clearTimeout(editorState.searchTimer);
   }
@@ -846,6 +864,7 @@
   async function openSavedPicker(options) {
     const opts = options || {};
     const onSelect = opts.onSelect || function () {};
+    const onChange = opts.onChange || function () {};
     let backdrop = document.getElementById("mm-picker-backdrop");
     if (!backdrop) {
       backdrop = document.createElement("div");
@@ -870,7 +889,7 @@
     const closeBtn = document.getElementById("mm-picker-close-btn");
     const close = function () {
       backdrop.hidden = true;
-      document.body.style.overflow = "";
+      restoreBodyScroll();
     };
     closeBtn.onclick = close;
     backdrop.onclick = function (e) {
@@ -884,6 +903,7 @@
     async function refresh(selectedId) {
       try {
         const list = await global.MomsMagicOrdersAPI.listAddresses();
+        onChange(list);
         renderSavedAddressesPanel(body, {
           addresses: list,
           selectedId: selectedId || opts.selectedId || null,
@@ -926,7 +946,7 @@
       if (ed && !ed.hidden) closeEditor();
       else if (pk && !pk.hidden) {
         pk.hidden = true;
-        document.body.style.overflow = "";
+        restoreBodyScroll();
       }
     }
   });

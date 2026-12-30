@@ -526,224 +526,161 @@
   <div class="drawer-backdrop" id="cart-backdrop" hidden></div>
 
   <aside
-    class="cart-drawer cart-drawer--blinkit"
+    class="cart-drawer cart-drawer--blinkit cart-drawer--unified"
     id="cart-drawer"
-    aria-label="Shopping cart"
+    aria-label="Shopping cart and checkout"
     aria-hidden="true"
   >
     <div class="cart-drawer__header">
       <div class="cart-drawer__title-group">
-        <button type="button" class="cart-back-btn" id="cart-close-btn" aria-label="Close cart">
+        <button type="button" class="cart-back-btn" id="cart-back-btn" aria-label="Back to cart" hidden>
           <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5" />
             <path d="m12 19-7-7 7-7" />
           </svg>
         </button>
-        <h2 class="cart-drawer__title" id="cart-drawer-title">My Cart</h2>
+        <h2 class="cart-drawer__title" id="cart-drawer-title">Your Cart</h2>
       </div>
+      <button type="button" class="icon-close-btn" id="cart-close-btn" aria-label="Close cart">
+        <svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </button>
     </div>
 
     <div class="cart-drawer__body cart-drawer__body--cards" id="cart-body">
-      <!-- Shipment / Prep Card -->
-      <div class="cart-card cart-shipment" id="cart-shipment" hidden>
-        <span class="cart-shipment__icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="9" />
-            <polyline points="12 7 12 12 15.5 14" />
-          </svg>
-        </span>
-        <div>
-          <p class="cart-shipment__title">Freshly cooked home meals</p>
-          <p class="cart-shipment__subtitle" id="cart-shipment-count">Shipment of 0 items</p>
-        </div>
-      </div>
-
-      <!-- Cart Items Card -->
-      <div class="cart-card cart-items-card" id="cart-items-card" hidden>
-        <div class="cart-items" id="cart-items"></div>
-      </div>
-
-      <!-- Bill Details Card -->
-      <div class="cart-card cart-bill" id="cart-bill" hidden>
-        <h3 class="cart-card__heading">Bill details</h3>
-        <div class="cart-bill__row">
-          <span class="cart-bill__label">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-              <polyline points="14 2 14 8 20 8" />
-              <line x1="8" y1="13" x2="16" y2="13" />
-              <line x1="8" y1="17" x2="13" y2="17" />
+      <!-- STAGE 1: YOUR CART -->
+      <div class="cart-stage" id="cart-stage">
+        <div class="cart-card cart-shipment" id="cart-shipment">
+          <span class="cart-shipment__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <polyline points="12 7 12 12 15.5 14" />
             </svg>
-            <span>Items total</span>
           </span>
-          <span class="cart-bill__value" id="bill-items-total">₹0</span>
+          <div>
+            <p class="cart-shipment__title">Freshly cooked home meals</p>
+            <p class="cart-shipment__subtitle" id="cart-shipment-count">0 fresh meals in your cart</p>
+          </div>
         </div>
-        <div class="cart-bill__row" id="bill-delivery-row">
-          <span class="cart-bill__label">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="18.5" cy="17.5" r="3.5" />
-              <circle cx="5.5" cy="17.5" r="3.5" />
-              <circle cx="15" cy="5" r="1" />
-              <path d="M12 17.5V14l-3-3 4-3 2 3h2" />
-            </svg>
-            <span id="bill-delivery-label">Delivery fee: ₹30</span>
-          </span>
-          <span class="cart-bill__value" id="bill-delivery-value">₹30</span>
-        </div>
-        <p style="font-size: 0.74rem; color: var(--order-text-muted); margin: 0.25rem 0 0.35rem;" id="bill-delivery-note">
-          Free delivery on orders of ₹199 or more.
-        </p>
-        <div class="cart-bill__row" id="bill-tip-row" hidden>
-          <span class="cart-bill__label">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-            </svg>
-            <span>Delivery partner tip</span>
-          </span>
-          <span class="cart-bill__value" id="bill-tip-value">₹0</span>
-        </div>
-        <div class="cart-bill__divider" aria-hidden="true"></div>
-        <div class="cart-bill__row cart-bill__row--total">
-          <span>Grand total</span>
-          <strong id="bill-grand-total">₹0</strong>
+
+        <div class="cart-card cart-items-card" id="cart-items-card">
+          <div class="cart-items" id="cart-items"></div>
         </div>
       </div>
 
-      <!-- Tip Your Delivery Partner Card (logged-in view) -->
-      <div class="cart-card cart-tip-card" id="cart-tip-card" hidden>
-        <h3 class="cart-card__heading">Tip your delivery partner</h3>
-        <p class="cart-tip__text">
-          Your kindness means a lot! 100% of your tip goes directly to your delivery partner.
-        </p>
-        <div class="tip-pills" id="tip-pills" role="group" aria-label="Select delivery partner tip">
-          <button type="button" class="tip-pill" data-tip="20" aria-pressed="false">₹20</button>
-          <button type="button" class="tip-pill" data-tip="30" aria-pressed="false">₹30</button>
-          <button type="button" class="tip-pill" data-tip="50" aria-pressed="false">₹50</button>
-          <button type="button" class="tip-pill" data-tip="custom" aria-pressed="false">Custom</button>
-        </div>
-        <div class="tip-custom-wrap" id="tip-custom-wrap" hidden>
-          <span class="tip-custom-prefix" aria-hidden="true">₹</span>
-          <input
-            type="number"
-            id="tip-custom-input"
-            class="tip-custom-input"
-            min="0"
-            max="500"
-            step="1"
-            placeholder="Enter tip amount"
-            aria-label="Custom tip amount in rupees"
-          />
-          <button type="button" class="tip-custom-apply" id="tip-custom-apply">Apply</button>
-        </div>
-      </div>
-
-      <!-- Cancellation Policy Card -->
-      <div class="cart-card cart-policy" id="cart-policy" hidden>
-        <h3 class="cart-card__heading">Cancellation Policy</h3>
-        <p class="cart-policy__text">
-          Currently delivering only in Lucknow. Cancel individual orders within 10 minutes in My Orders. Payment: Cash on Delivery. <a href="policy.html" style="text-decoration: underline; color: var(--order-terracotta);">Read full policy</a>.
-        </p>
-      </div>
-
-      <!-- SELECT DELIVERY ADDRESS VIEW (logged-in Step 2 inside the drawer) -->
-      <div class="address-view" id="address-view" hidden>
-        <button type="button" class="add-address-card" id="add-address-toggle-btn" aria-expanded="false">
-          <span class="add-address-card__plus" aria-hidden="true">+</span>
-          <span>Add a new address</span>
-        </button>
-
-        <!-- Inline Add / Edit Address Form -->
-        <form class="cart-card address-form" id="address-form" hidden novalidate>
-          <h3 class="cart-card__heading" id="address-form-title">New delivery address</h3>
-
-          <div class="address-label-pills" id="address-label-pills" role="group" aria-label="Address label">
-            <button type="button" class="addr-pill is-selected" data-addr-label="Home">Home</button>
-            <button type="button" class="addr-pill" data-addr-label="Hostel">Hostel</button>
-            <button type="button" class="addr-pill" data-addr-label="PG">PG</button>
-            <button type="button" class="addr-pill" data-addr-label="Other">Other</button>
-          </div>
-
-          <div class="order-field">
-            <label class="order-label" for="addr-name">Name</label>
-            <input class="order-input" id="addr-name" type="text" placeholder="Your full name" required />
-            <p class="order-error" id="addr-name-error" role="alert"></p>
-          </div>
-
-          <div class="order-field">
-            <label class="order-label" for="addr-phone">Phone</label>
-            <input class="order-input" id="addr-phone" type="tel" placeholder="10-digit mobile number" required />
-            <p class="order-error" id="addr-phone-error" role="alert"></p>
-          </div>
-
-          <div class="order-field">
-            <label class="order-label" for="addr-text">Complete Address</label>
-            <textarea class="order-input order-textarea" id="addr-text" rows="3" placeholder="Hostel name, room number, street or landmark" required></textarea>
-            <p class="order-error" id="addr-text-error" role="alert"></p>
-          </div>
-
-          <div class="address-form__actions">
-            <button type="button" class="order-btn order-btn--soft order-btn--sm" id="addr-cancel-btn">Cancel</button>
-            <button type="submit" class="order-btn order-btn--primary order-btn--sm">Save Address</button>
-          </div>
-        </form>
-
-        <div class="saved-addresses-wrap">
-          <p class="saved-addresses-label">Your saved address</p>
-          <p class="saved-addresses-empty" id="saved-addresses-empty">No saved addresses yet — add one above to continue.</p>
-          <div class="saved-addresses-list" id="saved-addresses-list"></div>
-        </div>
-      </div>
-
-      <div class="cart-empty" id="cart-empty">
+      <!-- EMPTY CART STATE -->
+      <div class="cart-empty" id="cart-empty" hidden>
         <p class="cart-empty__title">Your cart is empty</p>
         <p class="cart-empty__text">Add a homemade dish or customise a thali to get started.</p>
       </div>
 
-      <!-- Guest Checkout Form (shown when guest picks "Continue as guest") -->
-      <form class="checkout-form" id="checkout-form" hidden novalidate>
-        <h3 class="checkout-form__title">Delivery Details</h3>
-
-        <div class="order-field">
-          <label class="order-label" for="checkout-name">Name</label>
-          <input class="order-input" id="checkout-name" name="name" type="text" placeholder="Your full name" required />
-          <p class="order-error" id="checkout-name-error" role="alert"></p>
-        </div>
-
-        <div class="order-field">
-          <label class="order-label" for="checkout-email">Email</label>
-          <input class="order-input" id="checkout-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
-          <p class="order-error" id="checkout-email-error" role="alert"></p>
-        </div>
-
-        <div class="order-field">
-          <label class="order-label" for="checkout-phone">Phone</label>
-          <input class="order-input" id="checkout-phone" name="phone" type="tel" placeholder="10-digit mobile number" required />
-          <p class="order-error" id="checkout-phone-error" role="alert"></p>
-        </div>
-
-        <div class="order-field">
-          <label class="order-label" for="checkout-address">Delivery Address</label>
-          <textarea class="order-input order-textarea" id="checkout-address" name="address" rows="3" placeholder="Hostel name, room number, or street address" required></textarea>
+      <!-- STAGE 2: CHECKOUT -->
+      <form class="checkout-stage" id="checkout-stage" hidden novalidate>
+        <!-- Selected Delivery Address Card (saved + map editor, no textarea) -->
+        <div class="cart-card checkout-card">
+          <div class="checkout-card__head">
+            <h3 class="checkout-card__title">Delivery Address</h3>
+            <button type="button" class="checkout-addr-btn" id="checkout-addr-btn">Change Address</button>
+          </div>
+          <div id="checkout-selected-addr"></div>
           <p class="order-error" id="checkout-address-error" role="alert"></p>
         </div>
 
-        <div class="cart-card" id="checkout-summary-box" style="margin: 0.5rem 0; padding: 0.8rem 0.9rem;">
-          <div class="cart-bill__row"><span>Items total</span><span id="checkout-items-total">₹0</span></div>
-          <div class="cart-bill__row"><span id="checkout-delivery-label">Delivery fee: ₹30</span><span id="checkout-delivery-value">₹30</span></div>
-          <div class="cart-bill__divider" aria-hidden="true"></div>
-          <div class="cart-bill__row cart-bill__row--total"><span>Total payable</span><strong id="checkout-grand-total">₹0</strong></div>
-          <p style="font-size: 0.74rem; color: var(--order-text-muted); margin-top: 0.35rem;">Free delivery on orders of ₹199 or more.</p>
+        <!-- Recipient Contact Details -->
+        <div class="cart-card checkout-card">
+          <div class="checkout-card__head">
+            <h3 class="checkout-card__title">Recipient Contact</h3>
+          </div>
+          <div class="checkout-contact-grid">
+            <div class="order-field">
+              <label class="order-label" for="checkout-name">Full Name</label>
+              <input class="order-input" id="checkout-name" name="name" type="text" autocomplete="name" placeholder="Recipient name" required />
+              <p class="order-error" id="checkout-name-error" role="alert"></p>
+            </div>
+            <div class="order-field">
+              <label class="order-label" for="checkout-phone">Mobile Number</label>
+              <input class="order-input" id="checkout-phone" name="phone" type="tel" autocomplete="tel" placeholder="10-digit mobile" required />
+              <p class="order-error" id="checkout-phone-error" role="alert"></p>
+            </div>
+            <div class="order-field checkout-contact-grid__full">
+              <label class="order-label" for="checkout-email">Email (optional)</label>
+              <input class="order-input" id="checkout-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" />
+              <p class="order-error" id="checkout-email-error" role="alert"></p>
+            </div>
+          </div>
         </div>
 
-        <button type="submit" class="order-btn order-btn--primary order-btn--full" id="checkout-submit-btn">
-          Place Order (Cash on Delivery)
-        </button>
+        <!-- Optional Delivery Partner Tip -->
+        <div class="cart-card checkout-card checkout-tip-card">
+          <div class="checkout-card__head">
+            <h3 class="checkout-card__title">Delivery Partner Tip</h3>
+            <span class="checkout-tip-card__hint">Optional</span>
+          </div>
+          <div class="tip-pills" id="tip-pills" role="group" aria-label="Select delivery partner tip">
+            <button type="button" class="tip-pill" data-tip="20" aria-pressed="false">₹20</button>
+            <button type="button" class="tip-pill" data-tip="30" aria-pressed="false">₹30</button>
+            <button type="button" class="tip-pill" data-tip="50" aria-pressed="false">₹50</button>
+            <button type="button" class="tip-pill" data-tip="custom" aria-pressed="false">Custom</button>
+          </div>
+          <div class="tip-custom-wrap" id="tip-custom-wrap" hidden>
+            <span class="tip-custom-prefix" aria-hidden="true">₹</span>
+            <input
+              type="number"
+              id="tip-custom-input"
+              class="tip-custom-input"
+              min="0"
+              max="500"
+              step="1"
+              placeholder="Enter tip"
+              aria-label="Custom tip amount in rupees"
+            />
+            <button type="button" class="tip-custom-apply" id="tip-custom-apply">Apply</button>
+          </div>
+        </div>
 
-        <p class="order-error" id="checkout-submit-error" role="alert"></p>
-        <p class="checkout-note">Cash on Delivery — totals are verified on our server when you place your order.</p>
+        <!-- Single Bill Summary -->
+        <div class="cart-card checkout-card cart-bill">
+          <h3 class="checkout-card__title">Bill Summary</h3>
+          <div class="cart-bill__row">
+            <span>Items total</span>
+            <span class="cart-bill__value" id="bill-items-total">₹0</span>
+          </div>
+          <div class="cart-bill__row">
+            <span id="bill-delivery-label">Delivery fee</span>
+            <span class="cart-bill__value" id="bill-delivery-value">₹30</span>
+          </div>
+          <div class="cart-bill__row" id="bill-tip-row" hidden>
+            <span>Delivery partner tip</span>
+            <span class="cart-bill__value" id="bill-tip-value">₹0</span>
+          </div>
+          <div class="cart-bill__divider" aria-hidden="true"></div>
+          <div class="cart-bill__row cart-bill__row--total">
+            <span>Total payable</span>
+            <strong id="bill-grand-total">₹0</strong>
+          </div>
+          <p class="checkout-bill-note">Free delivery on orders of ₹199 or more. Currently delivering only in Lucknow.</p>
+        </div>
+
+        <!-- Payment Method -->
+        <div class="cart-card checkout-card checkout-payment-card">
+          <div class="checkout-payment-row">
+            <div>
+              <p class="checkout-payment-title">Cash on Delivery</p>
+              <p class="checkout-payment-sub">Pay when your meal arrives. Server-verified total.</p>
+            </div>
+            <span class="checkout-payment-badge">COD</span>
+          </div>
+          <p class="checkout-policy-inline">
+            Cancel within 10 minutes in My Orders. <a href="policy.html">Read policy</a>.
+          </p>
+        </div>
+
+        <p class="order-error checkout-submit-error" id="checkout-submit-error" role="alert"></p>
       </form>
 
-      <!-- Order Confirmation -->
+      <!-- STAGE 3: ORDER CONFIRMATION -->
       <div class="order-confirmation" id="order-confirmation" hidden role="status" aria-live="polite">
         <div class="order-confirmation__icon" aria-hidden="true">
           <svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -753,21 +690,36 @@
         <h3 class="order-confirmation__title">Order Placed!</h3>
         <p class="order-confirmation__text" id="order-confirmation-text"></p>
         <p class="checkout-note">Payment method: Cash on Delivery.</p>
+        <a class="order-btn order-btn--soft order-btn--sm" href="#my-orders" id="order-confirm-history-link">View My Orders</a>
       </div>
     </div>
 
-    <div class="cart-drawer__footer cart-drawer__footer--bar" id="cart-footer">
-      <button type="button" class="cart-proceed-bar" id="checkout-toggle-btn">
-        <span class="cart-proceed-bar__total">
-          <strong id="cart-subtotal">₹0</strong>
-          <span class="cart-proceed-bar__label">TOTAL</span>
-        </span>
-        <span class="cart-proceed-bar__cta">
-          <span id="cart-proceed-text">Login to Proceed</span>
-          <svg class="icon icon--sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m9 18 6-6-6-6" />
-          </svg>
-        </span>
+    <!-- STICKY FOOTER: STAGE 1 (Your Cart) -->
+    <div class="cart-drawer__footer cart-drawer__footer--stage" id="cart-footer-cart">
+      <div class="cart-subtotal">
+        <span>Subtotal</span>
+        <strong id="cart-subtotal">₹0</strong>
+      </div>
+      <p class="guest-notice" id="guest-order-notice" hidden>
+        <a href="login.html?next=order.html">Log in</a> to proceed to checkout and save your orders.
+      </p>
+      <button type="button" class="order-btn order-btn--primary order-btn--full cart-stage-cta" id="checkout-toggle-btn">
+        <span id="cart-proceed-text">Proceed to Checkout</span>
+      </button>
+    </div>
+
+    <!-- STICKY FOOTER: STAGE 2 (Checkout) -->
+    <div class="cart-drawer__footer cart-drawer__footer--stage" id="cart-footer-checkout" hidden>
+      <p class="checkout-ready-hint" id="checkout-ready-hint" hidden></p>
+      <button type="button" class="order-btn order-btn--primary order-btn--full cart-stage-cta" id="checkout-submit-btn" disabled>
+        <span id="checkout-submit-label">Place Order</span>
+      </button>
+    </div>
+
+    <!-- STICKY FOOTER: STAGE 3 (Order Placed) -->
+    <div class="cart-drawer__footer cart-drawer__footer--stage" id="cart-footer-done" hidden>
+      <button type="button" class="order-btn order-btn--primary order-btn--full cart-stage-cta" id="cart-done-btn">
+        Done
       </button>
     </div>
   </aside>
@@ -788,6 +740,7 @@
   <script src="assets/js/images.js"></script>
   <script src="assets/js/location-autocomplete.js"></script>
   <script src="assets/js/address-manager.js"></script>
+  <script src="assets/js/cart-checkout.js"></script>
   <script src="order.js"></script>
 </body>
 </html>
