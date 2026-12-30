@@ -1414,6 +1414,28 @@
     }
   }
 
+  const exploreAddrPickerBtn = document.getElementById("explore-open-addr-picker");
+  if (exploreAddrPickerBtn) {
+    exploreAddrPickerBtn.addEventListener("click", function () {
+      const user = loadUser();
+      if (!user) {
+        saveCart();
+        window.location.href = "login.html?next=explore.html";
+        return;
+      }
+      if (typeof MomsMagicAddressManager !== "undefined") {
+        MomsMagicAddressManager.openSavedPicker({
+          onSelect: function (addr) {
+            if (checkoutAddress) checkoutAddress.value = addr.address || "";
+            if (checkoutName && addr.name) checkoutName.value = addr.name;
+            if (checkoutPhone && addr.phone) checkoutPhone.value = addr.phone;
+            if (checkoutAddressError) checkoutAddressError.textContent = "";
+          }
+        });
+      }
+    });
+  }
+
   renderCategoryTabs();
   renderCart();
   loadMenuFromDatabase();

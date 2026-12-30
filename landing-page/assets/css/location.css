@@ -8,11 +8,13 @@
 }
 
 .order-nav__location .order-nav__input {
-  padding-right: 2.45rem;
+  padding-left: 2.15rem;
+  padding-right: 2.65rem;
+  text-overflow: ellipsis;
 }
 
 .order-nav__location.has-value .order-nav__input {
-  padding-right: 4.1rem;
+  padding-right: 4.15rem;
 }
 
 /* Action buttons nested inside the location input */
@@ -40,6 +42,10 @@
   cursor: pointer;
   padding: 0;
   transition: background-color 180ms ease, color 180ms ease;
+}
+
+.loc-action-btn[hidden] {
+  display: none;
 }
 
 .loc-action-btn:hover:not(:disabled) {
@@ -109,8 +115,9 @@
   top: calc(100% + 1.35rem);
   left: 0;
   right: 0;
-  min-width: 100%;
-  max-height: 18rem;
+  width: 100%;
+  max-width: calc(100vw - 2rem);
+  max-height: min(18rem, 45dvh);
   overflow-y: auto;
   z-index: 90;
   background-color: var(--order-card);

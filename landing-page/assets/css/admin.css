@@ -332,7 +332,11 @@
 
 /* Tables */
 .adm-table-card { padding: 0; overflow: hidden; }
-.adm-table-scroll { overflow-x: auto; }
+.adm-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
 .adm-table { width: 100%; border-collapse: collapse; min-width: 38rem; }
 .adm-table th { padding: 0.72rem 0.9rem; text-align: left; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--soft); border-bottom: 1px solid var(--border); white-space: nowrap; }
 .adm-table td { padding: 0.8rem 0.9rem; border-bottom: 1px solid var(--border); font-size: 0.82rem; vertical-align: middle; }

@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="order.css" />
   <link rel="stylesheet" href="explore.css" />
   <link rel="stylesheet" href="assets/css/location.css" />
+  <link rel="stylesheet" href="assets/css/address-manager.css" />
 </head>
 <body class="order-page explore-page">
 
@@ -489,7 +490,10 @@
         </div>
 
         <div class="order-field">
-          <label class="order-label" for="checkout-address">Delivery Address</label>
+          <div class="mm-picker-bar">
+            <label class="order-label" for="checkout-address">Delivery Address</label>
+            <button type="button" class="mm-picker-bar__btn" id="explore-open-addr-picker">Choose saved / Map</button>
+          </div>
           <textarea class="order-input order-textarea" id="checkout-address" name="address" rows="3" placeholder="Hostel name, room number, or street address" required></textarea>
           <p class="order-error" id="checkout-address-error" role="alert"></p>
         </div>
@@ -551,6 +555,7 @@
   <script src="assets/data/images.js"></script>
   <script src="assets/js/images.js"></script>
   <script src="assets/js/location-autocomplete.js"></script>
+  <script src="assets/js/address-manager.js"></script>
   <script src="explore.js"></script>
 </body>
 </html>

@@ -511,6 +511,60 @@ app.get("/api/location/reverse", locationLimiter, async (req, res) => {
   }
 });
 
+/* Geoapify Raster Map Tile Proxy (keeps GEOAPIFY_API_KEY private on server) */
+const tileLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 180,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many map tile requests. Please pause a moment." }
+});
+
+app.get("/api/location/tile/:z/:x/:y.png", tileLimiter, async (req, res) => {
+  const z = Number(req.params.z);
+  const x = Number(req.params.x);
+  const y = Number(req.params.y);
+  const maxIndex = Math.pow(2, z) - 1;
+
+  if (
+    !Number.isInteger(z) || z < 10 || z > 19 ||
+    !Number.isInteger(x) || x < 0 || x > maxIndex ||
+    !Number.isInteger(y) || y < 0 || y > maxIndex
+  ) {
+    return res.status(400).json({ error: "Invalid tile coordinates." });
+  }
+
+  if (!GEOAPIFY_API_KEY) {
+    return res.status(503).json({
+      configured: false,
+      error: "Map tiles are not configured on the server yet."
+    });
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    let tileRes;
+    try {
+      const tileUrl = `https://maps.geoapify.com/v1/tile/osm-carto/${z}/${x}/${y}.png?apiKey=${encodeURIComponent(GEOAPIFY_API_KEY)}`;
+      tileRes = await fetch(tileUrl, { signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (!tileRes.ok) {
+      return res.status(502).end();
+    }
+
+    const buf = Buffer.from(await tileRes.arrayBuffer());
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
+    return res.send(buf);
+  } catch {
+    return res.status(502).end();
+  }
+});
+
 /* --------------------------------------------------------------------------
    Optional Pexels Proxy (keeps PEXELS_API_KEY private on Render)
    -------------------------------------------------------------------------- */

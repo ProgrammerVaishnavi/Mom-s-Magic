@@ -1622,6 +1622,25 @@
     updateSummary();
   }
 
+  const tiffinAddrPickerBtn = document.getElementById("tiffin-open-addr-picker");
+  if (tiffinAddrPickerBtn) {
+    tiffinAddrPickerBtn.addEventListener("click", function () {
+      const user = loadUser();
+      if (!user) {
+        window.location.href = "login.html?next=tiffin.html";
+        return;
+      }
+      if (typeof MomsMagicAddressManager !== "undefined") {
+        MomsMagicAddressManager.openSavedPicker({
+          onSelect: function (addr) {
+            if (addressInput) addressInput.value = addr.address || "";
+            if (addressErrorEl) addressErrorEl.textContent = "";
+          }
+        });
+      }
+    });
+  }
+
   renderPlanHistory(activeUser);
   loadTiffinMenuFromDatabase();
 

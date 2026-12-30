@@ -1096,6 +1096,22 @@
   }
 
   function openAddressForm(addressToEdit) {
+    if (typeof MomsMagicAddressManager !== "undefined") {
+      MomsMagicAddressManager.openEditor({
+        address: addressToEdit || null,
+        onSaved: function (saved) {
+          if (!saved || !saved.id) return;
+          const idx = cachedAddresses.findIndex(function (a) { return a.id === saved.id; });
+          if (idx >= 0) cachedAddresses[idx] = saved;
+          else cachedAddresses.unshift(saved);
+          selectedAddressId = saved.id;
+          renderSavedAddresses();
+          updateProceedBar();
+          showToast(addressToEdit ? "Address updated" : "Address saved");
+        }
+      });
+      return;
+    }
     if (!addressForm) return;
     const user = loadUser();
     if (addrNameError) addrNameError.textContent = "";
@@ -1139,6 +1155,44 @@
     if (!savedAddressesList || !savedAddressesEmpty) return;
     const user = loadUser();
     const list = user && user.email ? getUserAddresses(user.email) : [];
+
+    if (typeof MomsMagicAddressManager !== "undefined") {
+      savedAddressesEmpty.hidden = true;
+      if (addAddressToggleBtn) addAddressToggleBtn.hidden = true;
+      if (list.length === 0) {
+        selectedAddressId = null;
+      } else if (!selectedAddressId || !list.some(function (a) { return a.id === selectedAddressId; })) {
+        selectedAddressId = list[0].id;
+      }
+      MomsMagicAddressManager.renderSavedAddressesPanel(savedAddressesList, {
+        addresses: list,
+        selectedId: selectedAddressId,
+        onSelect: function (addr) {
+          selectedAddressId = addr.id;
+          renderSavedAddresses();
+          updateProceedBar();
+        },
+        onAdd: function () {
+          openAddressForm(null);
+        },
+        onEdit: function (addr) {
+          openAddressForm(addr);
+        },
+        onDelete: async function (addr) {
+          try {
+            await MomsMagicOrdersAPI.deleteAddress(addr.id);
+            cachedAddresses = cachedAddresses.filter(function (a) { return a.id !== addr.id; });
+            if (selectedAddressId === addr.id) selectedAddressId = null;
+            renderSavedAddresses();
+            updateProceedBar();
+            showToast("Address deleted");
+          } catch (err) {
+            showToast((err && err.message) || "Could not delete address");
+          }
+        }
+      });
+      return;
+    }
 
     savedAddressesList.innerHTML = "";
     if (list.length === 0) {

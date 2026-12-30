@@ -578,15 +578,18 @@
   right: 0;
   bottom: 0;
   z-index: 55;
-  max-height: 88vh;
+  max-height: 85dvh;
   transform: translateY(105%);
-  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  visibility: hidden;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), visibility 280ms step-end;
   pointer-events: none;
 }
 
 .tiffin-summary-wrap.is-open {
   transform: translateY(0);
+  visibility: visible;
   pointer-events: auto;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear;
 }
 
 .summary-card {
@@ -594,7 +597,7 @@
   border: 1px solid var(--order-border);
   border-radius: 20px 20px 0 0;
   padding: 1.25rem;
-  max-height: 88vh;
+  max-height: 85dvh;
   overflow-y: auto;
   box-shadow: 0 -10px 32px rgba(40, 23, 16, 0.18);
 }
@@ -976,6 +979,13 @@
 }
 
 /* Footer */
+/* Keep footer clear of fixed mobile/tablet bottom summary bar */
+@media (max-width: 1023px) {
+  .tiffin-page .order-footer {
+    padding-bottom: 5.5rem;
+  }
+}
+
 .tiffin-footer__brand-group {
   display: flex;
   flex-direction: column;
@@ -1035,6 +1045,7 @@
     position: sticky;
     top: 5.5rem;
     transform: none;
+    visibility: visible;
     max-height: none;
     pointer-events: auto;
     z-index: 10;
