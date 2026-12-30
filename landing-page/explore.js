@@ -1213,13 +1213,7 @@
     }
   });
 
-  /* Keep cart count in sync if another tab updates momsMagicCart */
-  window.addEventListener("storage", function (event) {
-    if (event.key === CART_KEY) {
-      cart = loadCart();
-      renderCart();
-    }
-  });
+  /* Cross-tab cart & checkout draft sync is handled by MomsMagicCheckout */
 
   /* ------------------------------------------------------------------------
      INITIALIZE

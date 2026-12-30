@@ -513,9 +513,11 @@
       const phoneDigits = phoneRaw.replace(/\D/g, "");
       const emailVal = emailInput ? emailInput.value.trim() : "";
       const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-      const locationBlocked =
+      const headerLocBlocked =
         typeof MomsMagicLocation !== "undefined" && MomsMagicLocation.isDeliveryBlocked();
+      const addrConfirmedLucknow = Boolean(selectedAddress && selectedAddress.inLucknow === true);
       const addrOutsideLucknow = Boolean(selectedAddress && selectedAddress.inLucknow === false);
+      const locationBlocked = Boolean(!addrConfirmedLucknow && headerLocBlocked);
 
       const validAddress = Boolean(selectedAddress && selectedAddress.address && selectedAddress.address.trim());
       const validName = Boolean(nameVal);
@@ -701,14 +703,19 @@
         },
         onChange: function (list) {
           cachedAddresses = Array.isArray(list) ? list : [];
-          if (selectedAddress) {
+          addressLoadFailed = false;
+          if (!selectedAddress && cachedAddresses.length > 0) {
+            selectedAddress = cachedAddresses[0];
+            draftAddressId = selectedAddress.id;
+            applyContactFromAddress(selectedAddress, false);
+          } else if (selectedAddress) {
             const match = cachedAddresses.find(function (a) { return a.id === selectedAddress.id; });
             selectedAddress = match || cachedAddresses[0] || null;
             draftAddressId = selectedAddress ? selectedAddress.id : null;
-            saveDraft();
-            renderSelectedAddress();
-            updateTotalsAndButtons();
           }
+          saveDraft();
+          renderSelectedAddress();
+          updateTotalsAndButtons();
         }
       });
     }
@@ -1003,7 +1010,7 @@
       updateTotalsAndButtons();
     });
 
-    global.addEventListener("momsMagicLocationChanged", function () {
+    global.addEventListener("momsMagicLocationChange", function () {
       updateTotalsAndButtons();
     });
 
