@@ -1,17 +1,21 @@
 /* ==========================================================================
-   Mom's Magic — Shared Two-Stage Cart & Checkout Drawer Controller
-   Reused identically by order.html and explore.html.
-   - Stage 1 ("cart"): Your Cart (items, qty, remove, subtotal, Proceed to Checkout)
+   Mom's Magic — Shared Reusable Cart & Checkout Drawer Component
+   Single source of truth for BOTH order.html and explore.html:
+   - Mounts identical drawer DOM into #mm-cart-drawer-root (or document.body).
+   - Stage 1 ("cart"): Your Cart (items, qty, remove, subtotal, Proceed).
    - Stage 2 ("checkout"): Back, Selected Delivery Address (map/saved picker),
      compact Recipient Contact, optional Tip pills, single Bill Summary,
      Cash on Delivery, and Place Order (disabled until valid).
-   - Stage 3 ("done"): Order confirmation with link to My Orders.
-   - Preserves server-side pricing, auth-required checkout, idempotency,
-     duplicate-submit guards, and cart contents across Back / address edits.
+   - Stage 3 ("done"): Order confirmation with View My Orders link.
+   - Syncs cart items ("momsMagicCart") AND checkout draft
+     ("momsMagicCheckoutDraft": selectedAddressId, tipAmount, contact)
+     across order.html, explore.html, and open browser tabs (scoped per user).
    ========================================================================== */
 
 (function (global) {
   "use strict";
+
+  const DRAFT_KEY = "momsMagicCheckoutDraft";
 
   function syncScrollLock() {
     const cartDrawer = document.getElementById("cart-drawer");
@@ -59,27 +63,196 @@
     return svg;
   }
 
+  function buildDrawerMarkup(pageName) {
+    const loginHref = "login.html?next=" + encodeURIComponent(pageName);
+    const historyHref = pageName === "order.html" ? "#my-orders" : "order.html#my-orders";
+    return (
+      '<div class="drawer-backdrop" id="cart-backdrop" hidden></div>' +
+      '<aside class="cart-drawer cart-drawer--unified" id="cart-drawer" aria-label="Shopping cart and checkout" aria-hidden="true">' +
+        '<div class="cart-drawer__header">' +
+          '<div class="cart-drawer__title-group">' +
+            '<button type="button" class="cart-back-btn" id="cart-back-btn" aria-label="Back to cart" hidden>' +
+              '<svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+                '<path d="M19 12H5" /><path d="m12 19-7-7 7-7" />' +
+              '</svg>' +
+            '</button>' +
+            '<h2 class="cart-drawer__title" id="cart-drawer-title">Your Cart</h2>' +
+          '</div>' +
+          '<button type="button" class="cart-close-btn" id="cart-close-btn" aria-label="Close cart">' +
+            '<svg class="icon icon--md" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+              '<path d="M18 6 6 18" /><path d="m6 6 12 12" />' +
+            '</svg>' +
+          '</button>' +
+        '</div>' +
+
+        '<div class="cart-drawer__body" id="cart-body">' +
+          '<div class="cart-stage" id="cart-stage">' +
+            '<div class="cart-card cart-shipment" id="cart-shipment">' +
+              '<span class="cart-shipment__icon" aria-hidden="true">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+                  '<circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15.5 14" />' +
+                '</svg>' +
+              '</span>' +
+              '<div>' +
+                '<p class="cart-shipment__title">Freshly cooked home meals</p>' +
+                '<p class="cart-shipment__subtitle" id="cart-shipment-count">0 fresh meals in your cart</p>' +
+              '</div>' +
+            '</div>' +
+            '<div class="cart-card cart-items-card" id="cart-items-card">' +
+              '<div class="cart-items" id="cart-items"></div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="cart-empty" id="cart-empty" hidden>' +
+            '<p class="cart-empty__title">Your cart is empty</p>' +
+            '<p class="cart-empty__text">Add a homemade dish or customise a thali to get started.</p>' +
+          '</div>' +
+
+          '<form class="checkout-stage" id="checkout-stage" hidden novalidate>' +
+            '<div class="cart-card checkout-card">' +
+              '<div class="checkout-card__head">' +
+                '<h3 class="checkout-card__title">Delivery Address</h3>' +
+                '<button type="button" class="checkout-addr-btn" id="checkout-addr-btn">Add / Choose Address</button>' +
+              '</div>' +
+              '<div id="checkout-selected-addr"></div>' +
+              '<p class="order-error" id="checkout-address-error" role="alert"></p>' +
+            '</div>' +
+
+            '<div class="cart-card checkout-card">' +
+              '<div class="checkout-card__head">' +
+                '<h3 class="checkout-card__title">Recipient Contact</h3>' +
+              '</div>' +
+              '<div class="checkout-contact-grid">' +
+                '<div class="order-field">' +
+                  '<label class="order-label" for="checkout-name">Full Name</label>' +
+                  '<input class="order-input" id="checkout-name" name="name" type="text" autocomplete="name" placeholder="Recipient name" required />' +
+                  '<p class="order-error" id="checkout-name-error" role="alert"></p>' +
+                '</div>' +
+                '<div class="order-field">' +
+                  '<label class="order-label" for="checkout-phone">Mobile Number</label>' +
+                  '<input class="order-input" id="checkout-phone" name="phone" type="tel" autocomplete="tel" placeholder="10-digit mobile" required />' +
+                  '<p class="order-error" id="checkout-phone-error" role="alert"></p>' +
+                '</div>' +
+                '<div class="order-field checkout-contact-grid__full">' +
+                  '<label class="order-label" for="checkout-email">Email (optional)</label>' +
+                  '<input class="order-input" id="checkout-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" />' +
+                  '<p class="order-error" id="checkout-email-error" role="alert"></p>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="cart-card checkout-card checkout-tip-card">' +
+              '<div class="checkout-card__head">' +
+                '<h3 class="checkout-card__title">Delivery Partner Tip</h3>' +
+                '<span class="checkout-tip-card__hint">Optional</span>' +
+              '</div>' +
+              '<div class="tip-pills" id="tip-pills" role="group" aria-label="Select delivery partner tip">' +
+                '<button type="button" class="tip-pill" data-tip="20" aria-pressed="false">₹20</button>' +
+                '<button type="button" class="tip-pill" data-tip="30" aria-pressed="false">₹30</button>' +
+                '<button type="button" class="tip-pill" data-tip="50" aria-pressed="false">₹50</button>' +
+                '<button type="button" class="tip-pill" data-tip="custom" aria-pressed="false">Custom</button>' +
+              '</div>' +
+              '<div class="tip-custom-wrap" id="tip-custom-wrap" hidden>' +
+                '<span class="tip-custom-prefix" aria-hidden="true">₹</span>' +
+                '<input type="number" id="tip-custom-input" class="tip-custom-input" min="0" max="500" step="1" placeholder="Enter tip" aria-label="Custom tip amount in rupees" />' +
+                '<button type="button" class="tip-custom-apply" id="tip-custom-apply">Apply</button>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="cart-card checkout-card cart-bill">' +
+              '<h3 class="checkout-card__title">Bill Summary</h3>' +
+              '<div class="cart-bill__row"><span>Items total</span><span class="cart-bill__value" id="bill-items-total">₹0</span></div>' +
+              '<div class="cart-bill__row"><span id="bill-delivery-label">Delivery fee</span><span class="cart-bill__value" id="bill-delivery-value">₹30</span></div>' +
+              '<div class="cart-bill__row" id="bill-tip-row" hidden><span>Delivery partner tip</span><span class="cart-bill__value" id="bill-tip-value">₹0</span></div>' +
+              '<div class="cart-bill__divider" aria-hidden="true"></div>' +
+              '<div class="cart-bill__row cart-bill__row--total"><span>Total payable</span><strong id="bill-grand-total">₹0</strong></div>' +
+              '<p class="checkout-bill-note">Free delivery on orders of ₹199 or more. Currently delivering only in Lucknow.</p>' +
+            '</div>' +
+
+            '<div class="cart-card checkout-card checkout-payment-card">' +
+              '<div class="checkout-payment-row">' +
+                '<div>' +
+                  '<p class="checkout-payment-title">Cash on Delivery</p>' +
+                  '<p class="checkout-payment-sub">Pay when your meal arrives. Server-verified total.</p>' +
+                '</div>' +
+                '<span class="checkout-payment-badge">COD</span>' +
+              '</div>' +
+              '<p class="checkout-policy-inline">Cancel within 10 minutes in My Orders. <a href="policy.html">Read policy</a>.</p>' +
+            '</div>' +
+
+            '<p class="order-error checkout-submit-error" id="checkout-submit-error" role="alert"></p>' +
+          '</form>' +
+
+          '<div class="order-confirmation" id="order-confirmation" hidden role="status" aria-live="polite">' +
+            '<div class="order-confirmation__icon" aria-hidden="true">' +
+              '<svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>' +
+            '</div>' +
+            '<h3 class="order-confirmation__title">Order Placed!</h3>' +
+            '<p class="order-confirmation__text" id="order-confirmation-text"></p>' +
+            '<p class="checkout-note">Payment method: Cash on Delivery.</p>' +
+            '<a class="order-btn order-btn--soft order-btn--sm" href="' + historyHref + '" id="order-confirm-history-link">View My Orders</a>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="cart-drawer__footer cart-drawer__footer--stage" id="cart-footer-cart">' +
+          '<div class="cart-subtotal"><span>Subtotal</span><strong id="cart-subtotal">₹0</strong></div>' +
+          '<p class="guest-notice" id="guest-order-notice" hidden><a href="' + loginHref + '">Log in</a> to proceed to checkout and save your orders.</p>' +
+          '<button type="button" class="cart-stage-cta" id="checkout-toggle-btn"><span id="cart-proceed-text">Proceed to Checkout</span></button>' +
+        '</div>' +
+
+        '<div class="cart-drawer__footer cart-drawer__footer--stage" id="cart-footer-checkout" hidden>' +
+          '<p class="checkout-ready-hint" id="checkout-ready-hint" hidden></p>' +
+          '<button type="button" class="cart-stage-cta" id="checkout-submit-btn" disabled><span id="checkout-submit-label">Place Order</span></button>' +
+        '</div>' +
+
+        '<div class="cart-drawer__footer cart-drawer__footer--stage" id="cart-footer-done" hidden>' +
+          '<button type="button" class="cart-stage-cta" id="cart-done-btn">Done</button>' +
+        '</div>' +
+      '</aside>'
+    );
+  }
+
+  function ensureDrawerMounted(pageName) {
+    let existing = document.getElementById("cart-drawer");
+    if (existing) return existing;
+    const root = document.getElementById("mm-cart-drawer-root");
+    const wrapper = document.createElement("div");
+    wrapper.innerHTML = buildDrawerMarkup(pageName);
+    if (root) {
+      root.innerHTML = "";
+      while (wrapper.firstChild) root.appendChild(wrapper.firstChild);
+    } else {
+      while (wrapper.firstChild) document.body.appendChild(wrapper.firstChild);
+    }
+    return document.getElementById("cart-drawer");
+  }
+
   function createController(opts) {
     const pageName = opts.pageName || "order.html";
     const getCart = opts.getCart;
     const clearCart = opts.clearCart;
     const saveCart = opts.saveCart;
+    const reloadCart = opts.reloadCart || function () {};
     const renderCartItems = opts.renderCartItems;
     const getUser = opts.getUser;
     const formatINR = opts.formatINR;
     const showToast = opts.showToast || function () {};
     const onOrderPlaced = opts.onOrderPlaced || function () {};
 
+    ensureDrawerMounted(pageName);
+
     let stage = "cart"; // "cart" | "checkout" | "done"
     let tipAmount = 0;
     let selectedAddress = null;
+    let draftAddressId = null;
     let cachedAddresses = [];
     let addressesLoaded = false;
+    let addressLoadFailed = false;
     let isLoadingAddresses = false;
     let isPlacingOrder = false;
     let pendingIdempotencyKey = null;
 
-    /* DOM references (identical across order.html and explore.html) */
+    /* DOM references (mounted identically on order.html and explore.html) */
     const drawer = document.getElementById("cart-drawer");
     const backdrop = document.getElementById("cart-backdrop");
     const bodyEl = document.getElementById("cart-body");
@@ -87,8 +260,8 @@
     const backBtn = document.getElementById("cart-back-btn");
     const closeBtn = document.getElementById("cart-close-btn");
 
-    /* Stage 1 elements */
     const cartStageEl = document.getElementById("cart-stage");
+    const cartItemsContainerEl = document.getElementById("cart-items");
     const shipmentCountEl = document.getElementById("cart-shipment-count");
     const cartEmptyEl = document.getElementById("cart-empty");
     const footerCartEl = document.getElementById("cart-footer-cart");
@@ -97,7 +270,6 @@
     const proceedBtn = document.getElementById("checkout-toggle-btn");
     const proceedTextEl = document.getElementById("cart-proceed-text");
 
-    /* Stage 2 elements */
     const checkoutStageEl = document.getElementById("checkout-stage");
     const addrBtn = document.getElementById("checkout-addr-btn");
     const addrPreviewEl = document.getElementById("checkout-selected-addr");
@@ -128,13 +300,78 @@
     const placeOrderBtn = document.getElementById("checkout-submit-btn");
     const placeOrderLabelEl = document.getElementById("checkout-submit-label");
 
-    /* Stage 3 (confirmation) */
     const confirmEl = document.getElementById("order-confirmation");
     const confirmTextEl = document.getElementById("order-confirmation-text");
+    const confirmHistoryLink = document.getElementById("order-confirm-history-link");
     const footerDoneEl = document.getElementById("cart-footer-done");
     const doneBtn = document.getElementById("cart-done-btn");
 
     const countBadges = document.querySelectorAll("[data-cart-count]");
+
+    /* ------------------------------------------------------------------
+       Cross-page & cross-tab checkout draft sync (user-scoped, cleared on logout/order)
+       ------------------------------------------------------------------ */
+    function readDraft() {
+      try {
+        const raw = global.localStorage.getItem(DRAFT_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return null;
+        const user = getUser();
+        if (user && parsed.userId && parsed.userId !== user.id) {
+          global.localStorage.removeItem(DRAFT_KEY);
+          return null;
+        }
+        return parsed;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveDraft() {
+      try {
+        const user = getUser();
+        const payload = {
+          userId: user ? user.id || "" : "",
+          selectedAddressId: (selectedAddress && selectedAddress.id) || draftAddressId || null,
+          tipAmount: Math.max(0, Number(tipAmount) || 0),
+          contact: {
+            name: nameInput ? nameInput.value : "",
+            phone: phoneInput ? phoneInput.value : "",
+            email: emailInput ? emailInput.value : ""
+          }
+        };
+        global.localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    function clearDraft() {
+      draftAddressId = null;
+      try {
+        global.localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // Ignore
+      }
+    }
+
+    function hydrateDraftIntoUI() {
+      const draft = readDraft();
+      if (!draft) return;
+      tipAmount = Math.max(0, Math.min(500, Math.round(Number(draft.tipAmount) || 0)));
+      if (draft.selectedAddressId) {
+        draftAddressId = draft.selectedAddressId;
+        const found = cachedAddresses.find(function (a) { return a.id === draft.selectedAddressId; });
+        if (found) selectedAddress = found;
+      }
+      if (draft.contact && typeof draft.contact === "object") {
+        if (nameInput && typeof draft.contact.name === "string") nameInput.value = draft.contact.name;
+        if (phoneInput && typeof draft.contact.phone === "string") phoneInput.value = draft.contact.phone;
+        if (emailInput && typeof draft.contact.email === "string") emailInput.value = draft.contact.email;
+      }
+      syncTipPills();
+    }
 
     function getTotals() {
       const cart = getCart();
@@ -166,6 +403,7 @@
       if (emailInput && user && user.email && !emailInput.value.trim()) {
         emailInput.value = user.email;
       }
+      saveDraft();
     }
 
     function applyContactFromUser() {
@@ -187,6 +425,7 @@
       addrPreviewEl.innerHTML = "";
 
       if (addrBtn) {
+        addrBtn.disabled = isLoadingAddresses || isPlacingOrder;
         addrBtn.textContent = selectedAddress ? "Change Address" : "Add / Choose Address";
       }
 
@@ -195,6 +434,14 @@
         loading.className = "checkout-addr-empty";
         loading.textContent = "Loading saved addresses...";
         addrPreviewEl.appendChild(loading);
+        return;
+      }
+
+      if (addressLoadFailed && !selectedAddress) {
+        const err = document.createElement("p");
+        err.className = "checkout-addr-empty checkout-addr-empty--error";
+        err.textContent = "Could not load saved addresses. Tap Add / Choose Address to retry or add one.";
+        addrPreviewEl.appendChild(err);
         return;
       }
 
@@ -270,10 +517,10 @@
         typeof MomsMagicLocation !== "undefined" && MomsMagicLocation.isDeliveryBlocked();
       const addrOutsideLucknow = Boolean(selectedAddress && selectedAddress.inLucknow === false);
 
-      let validAddress = Boolean(selectedAddress && selectedAddress.address && selectedAddress.address.trim());
-      let validName = Boolean(nameVal);
-      let validPhone = phoneDigits.length >= 7 && phoneDigits.length <= 15;
-      let validEmail = !emailVal || emailPattern.test(emailVal);
+      const validAddress = Boolean(selectedAddress && selectedAddress.address && selectedAddress.address.trim());
+      const validName = Boolean(nameVal);
+      const validPhone = phoneDigits.length >= 7 && phoneDigits.length <= 15;
+      const validEmail = !emailVal || emailPattern.test(emailVal);
 
       if (showFieldErrors) {
         if (addrErrorEl) {
@@ -331,11 +578,18 @@
       });
     }
 
+    function setFormDisabled(disabled) {
+      [nameInput, phoneInput, emailInput].forEach(function (inp) {
+        if (inp) inp.disabled = disabled;
+      });
+      if (addrBtn) addrBtn.disabled = disabled || isLoadingAddresses;
+      if (backBtn) backBtn.disabled = disabled;
+    }
+
     function updateTotalsAndButtons() {
       const user = getUser();
       const totals = getTotals();
       const isFree = totals.deliveryFee === 0;
-      const deliveryLabel = isFree ? "Delivery fee" : "Delivery fee";
 
       if (cartSubtotalEl) cartSubtotalEl.textContent = formatINR(totals.subtotal);
       if (guestNoticeEl) guestNoticeEl.hidden = Boolean(user);
@@ -344,7 +598,7 @@
       }
 
       if (billItemsEl) billItemsEl.textContent = formatINR(totals.subtotal);
-      if (billDeliveryLabelEl) billDeliveryLabelEl.textContent = deliveryLabel;
+      if (billDeliveryLabelEl) billDeliveryLabelEl.textContent = "Delivery fee";
       if (billDeliveryValueEl) {
         billDeliveryValueEl.textContent = isFree ? "Free" : formatINR(totals.deliveryFee);
         billDeliveryValueEl.classList.toggle("cart-bill__value--free", isFree);
@@ -354,6 +608,8 @@
         billTipValueEl.textContent = formatINR(totals.tip);
       }
       if (billGrandTotalEl) billGrandTotalEl.textContent = formatINR(totals.grandTotal);
+
+      setFormDisabled(isPlacingOrder);
 
       if (placeOrderBtn && placeOrderLabelEl) {
         if (isPlacingOrder) {
@@ -378,30 +634,36 @@
         cachedAddresses = [];
         selectedAddress = null;
         addressesLoaded = false;
+        addressLoadFailed = false;
         renderSelectedAddress();
         updateTotalsAndButtons();
         return [];
       }
       isLoadingAddresses = true;
+      addressLoadFailed = false;
       renderSelectedAddress();
       try {
         const list = await MomsMagicOrdersAPI.listAddresses();
         cachedAddresses = Array.isArray(list) ? list : [];
         addressesLoaded = true;
-        const targetId = preferredId || (selectedAddress && selectedAddress.id) || null;
+        const targetId = preferredId || (selectedAddress && selectedAddress.id) || draftAddressId || null;
         const matched = targetId
           ? cachedAddresses.find(function (a) { return a.id === targetId; })
           : null;
         if (matched) {
           selectedAddress = matched;
+          draftAddressId = matched.id;
         } else if (cachedAddresses.length > 0 && !selectedAddress) {
           selectedAddress = cachedAddresses[0];
+          draftAddressId = selectedAddress.id;
           applyContactFromAddress(selectedAddress, false);
         } else if (selectedAddress && !cachedAddresses.some(function (a) { return a.id === selectedAddress.id; })) {
           selectedAddress = cachedAddresses[0] || null;
+          draftAddressId = selectedAddress ? selectedAddress.id : null;
         }
+        saveDraft();
       } catch {
-        // Keep whatever already selected; allow opening picker/retry
+        addressLoadFailed = true;
       } finally {
         isLoadingAddresses = false;
         renderSelectedAddress();
@@ -413,6 +675,7 @@
     function openAddressPicker() {
       if (!getUser()) {
         saveCart();
+        saveDraft();
         window.location.href = "login.html?next=" + encodeURIComponent(pageName);
         return;
       }
@@ -421,10 +684,12 @@
         return;
       }
       MomsMagicAddressManager.openSavedPicker({
-        selectedId: selectedAddress ? selectedAddress.id : null,
+        selectedId: (selectedAddress && selectedAddress.id) || draftAddressId || null,
         onSelect: function (addr) {
           if (!addr) return;
           selectedAddress = addr;
+          draftAddressId = addr.id;
+          addressLoadFailed = false;
           const idx = cachedAddresses.findIndex(function (a) { return a.id === addr.id; });
           if (idx >= 0) cachedAddresses[idx] = addr;
           else cachedAddresses.unshift(addr);
@@ -439,6 +704,8 @@
           if (selectedAddress) {
             const match = cachedAddresses.find(function (a) { return a.id === selectedAddress.id; });
             selectedAddress = match || cachedAddresses[0] || null;
+            draftAddressId = selectedAddress ? selectedAddress.id : null;
+            saveDraft();
             renderSelectedAddress();
             updateTotalsAndButtons();
           }
@@ -530,7 +797,7 @@
       if (checkoutStageEl) checkoutStageEl.hidden = true;
       if (footerCartEl) footerCartEl.hidden = false;
       if (footerCheckoutEl) footerCheckoutEl.hidden = true;
-      renderCartItems();
+      renderCartItems(cartItemsContainerEl);
       updateTotalsAndButtons();
     }
 
@@ -541,6 +808,7 @@
       const user = getUser();
       if (!user) {
         saveCart();
+        saveDraft();
         window.location.href = "login.html?next=" + encodeURIComponent(pageName);
         return;
       }
@@ -574,6 +842,7 @@
         if (tipCustomWrap) tipCustomWrap.hidden = true;
         if (tipCustomInput) tipCustomInput.value = "";
         syncTipPills();
+        clearDraft();
         clearCart();
 
         if (confirmTextEl) {
@@ -607,13 +876,9 @@
       drawer.classList.add("is-open");
       drawer.setAttribute("aria-hidden", "false");
       if (opts.openBtns) {
-        opts.openBtns.forEach(function (b) {
-          b.setAttribute("aria-expanded", "true");
-        });
+        opts.openBtns.forEach(function (b) { b.setAttribute("aria-expanded", "true"); });
       }
-      if (stage === "done" && getCart().length > 0) {
-        stage = "cart";
-      }
+      if (stage === "done" && getCart().length > 0) stage = "cart";
       syncScrollLock();
       render();
     }
@@ -624,9 +889,7 @@
       drawer.classList.remove("is-open");
       drawer.setAttribute("aria-hidden", "true");
       if (opts.openBtns) {
-        opts.openBtns.forEach(function (b) {
-          b.setAttribute("aria-expanded", "false");
-        });
+        opts.openBtns.forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
       }
       if (stage === "done") stage = "cart";
       syncScrollLock();
@@ -636,6 +899,9 @@
       pendingIdempotencyKey = null;
     }
 
+    /* Hydrate persisted checkout draft on page load */
+    hydrateDraftIntoUI();
+
     /* Bind UI events */
     if (backBtn) {
       backBtn.addEventListener("click", function () {
@@ -643,32 +909,28 @@
         setStage("cart");
       });
     }
-    if (closeBtn) {
-      closeBtn.addEventListener("click", closeDrawer);
-    }
-    if (doneBtn) {
-      doneBtn.addEventListener("click", closeDrawer);
-    }
-    if (backdrop) {
-      backdrop.addEventListener("click", closeDrawer);
+    if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
+    if (doneBtn) doneBtn.addEventListener("click", closeDrawer);
+    if (backdrop) backdrop.addEventListener("click", closeDrawer);
+    if (confirmHistoryLink && pageName === "order.html") {
+      confirmHistoryLink.addEventListener("click", function () {
+        closeDrawer();
+      });
     }
     if (proceedBtn) {
       proceedBtn.addEventListener("click", function () {
         if (getCart().length === 0) return;
         if (!getUser()) {
           saveCart();
+          saveDraft();
           window.location.href = "login.html?next=" + encodeURIComponent(pageName);
           return;
         }
         setStage("checkout");
       });
     }
-    if (addrBtn) {
-      addrBtn.addEventListener("click", openAddressPicker);
-    }
-    if (placeOrderBtn) {
-      placeOrderBtn.addEventListener("click", handlePlaceOrder);
-    }
+    if (addrBtn) addrBtn.addEventListener("click", openAddressPicker);
+    if (placeOrderBtn) placeOrderBtn.addEventListener("click", handlePlaceOrder);
     if (checkoutStageEl) {
       checkoutStageEl.addEventListener("submit", function (e) {
         e.preventDefault();
@@ -679,9 +941,11 @@
     [nameInput, phoneInput, emailInput].forEach(function (inp) {
       if (!inp) return;
       inp.addEventListener("input", function () {
+        saveDraft();
         updateTotalsAndButtons();
       });
       inp.addEventListener("blur", function () {
+        saveDraft();
         updateTotalsAndButtons();
       });
     });
@@ -704,6 +968,7 @@
           const num = Number(val);
           tipAmount = tipAmount === num ? 0 : num;
           if (tipCustomWrap) tipCustomWrap.hidden = true;
+          saveDraft();
           syncTipPills();
           updateTotalsAndButtons();
         });
@@ -715,6 +980,7 @@
         tipAmount = val;
         tipCustomInput.value = val > 0 ? String(val) : "";
         if (val === 0 && tipCustomWrap) tipCustomWrap.hidden = true;
+        saveDraft();
         syncTipPills();
         updateTotalsAndButtons();
       });
@@ -722,12 +988,35 @@
 
     global.addEventListener("momsMagicAuthChanged", function () {
       addressesLoaded = false;
+      const user = getUser();
+      if (!user) {
+        selectedAddress = null;
+        draftAddressId = null;
+        tipAmount = 0;
+        if (nameInput) nameInput.value = "";
+        if (phoneInput) phoneInput.value = "";
+        if (emailInput) emailInput.value = "";
+      } else {
+        hydrateDraftIntoUI();
+      }
       refreshAddresses();
       updateTotalsAndButtons();
     });
 
     global.addEventListener("momsMagicLocationChanged", function () {
       updateTotalsAndButtons();
+    });
+
+    /* Sync cart items & checkout draft live across open tabs */
+    global.addEventListener("storage", function (e) {
+      if (e.key === "momsMagicCart") {
+        reloadCart();
+        render();
+      } else if (e.key === DRAFT_KEY) {
+        hydrateDraftIntoUI();
+        renderSelectedAddress();
+        updateTotalsAndButtons();
+      }
     });
 
     return {

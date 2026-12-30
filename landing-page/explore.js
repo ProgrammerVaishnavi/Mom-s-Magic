@@ -852,8 +852,10 @@
     renderCart();
   }
 
-  function renderCartItemsDOM() {
-    cartItemsEl.innerHTML = "";
+  function renderCartItemsDOM(containerEl) {
+    const targetEl = containerEl || document.getElementById("cart-items");
+    if (!targetEl) return;
+    targetEl.innerHTML = "";
 
     cart.forEach(function (item) {
       const card = document.createElement("div");
@@ -957,7 +959,7 @@
       card.appendChild(thumb);
       card.appendChild(info);
 
-      cartItemsEl.appendChild(card);
+      targetEl.appendChild(card);
     });
   }
 
@@ -967,6 +969,7 @@
           pageName: "explore.html",
           openBtns: cartOpenBtns,
           getCart: function () { return cart; },
+          reloadCart: function () { cart = loadCart(); },
           clearCart: function () {
             cart = [];
             saveCart();
@@ -1200,7 +1203,7 @@
       closeCustomiseModal();
       return;
     }
-    if (cartDrawer.classList.contains("is-open")) {
+    if (checkoutCtrl && checkoutCtrl.isOpen()) {
       closeCartDrawer();
       return;
     }

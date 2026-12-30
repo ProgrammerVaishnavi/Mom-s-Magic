@@ -262,6 +262,14 @@
     }
   }
 
+  function clearCheckoutDraft() {
+    try {
+      global.localStorage.removeItem("momsMagicCheckoutDraft");
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   /**
    * Fetches the authenticated user's profile row from public.profiles (RLS-protected).
    */
@@ -296,6 +304,7 @@
       if (!session || !session.user) {
         if (getCurrentUser()) {
           clearCachedUser();
+          clearCheckoutDraft();
           if (_lastAuthNavOptions) renderAuthNavDOM(null, _lastAuthNavOptions);
           dispatchAuthEvent(null);
         }
@@ -529,6 +538,7 @@
       // Ignore storage errors
     }
     clearCachedUser();
+    clearCheckoutDraft();
     global.location.href = "index.html";
   }
 
