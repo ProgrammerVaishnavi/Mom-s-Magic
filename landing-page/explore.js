@@ -311,6 +311,7 @@
         dishId: dish.id,
         name: dish.name,
         unitPrice: dish.price,
+        image: dish.imagePath || (typeof IMAGES === "object" && IMAGES !== null && IMAGES[dish.id] ? IMAGES[dish.id] : ""),
         summary: ""
       });
       showToast(dish.name + " added to cart");
@@ -803,19 +804,42 @@
   let isPlacingOrder = false;
   let pendingIdempotencyKey = null;
 
+  function resolveCartThumbPath(item) {
+    if (!item) return "";
+    if (Array.isArray(menuDishes) && menuDishes.length > 0 && item.dishId) {
+      const matchedDish = menuDishes.find(function (d) { return d.id === item.dishId; });
+      if (matchedDish && matchedDish.imagePath) return matchedDish.imagePath;
+    }
+    if (item.image && typeof item.image === "string") return item.image;
+    if (item.dishId && typeof IMAGES === "object" && IMAGES !== null && IMAGES[item.dishId]) {
+      return IMAGES[item.dishId];
+    }
+    const cleanName = String(item.name || "").replace(/\s*\(Custom\)\s*$/i, "").toLowerCase().trim();
+    if (cleanName && Array.isArray(menuDishes) && menuDishes.length > 0) {
+      const byName = menuDishes.find(function (d) {
+        return String(d.name || "").toLowerCase().trim() === cleanName;
+      });
+      if (byName && byName.imagePath) return byName.imagePath;
+    }
+    return "";
+  }
+
   function addToCart(entry) {
     const existing = cart.find(function (item) {
       return item.key === entry.key;
     });
+    const resolvedImage = entry.image || resolveCartThumbPath(entry);
 
     if (existing) {
       existing.qty += 1;
+      if (!existing.image && resolvedImage) existing.image = resolvedImage;
     } else {
       cart.push({
         key: entry.key,
         dishId: entry.dishId,
         name: entry.name,
         unitPrice: entry.unitPrice,
+        image: resolvedImage || "",
         summary: entry.summary || "",
         customisations: entry.customisations || {},
         qty: 1
@@ -900,6 +924,35 @@
       const card = document.createElement("div");
       card.className = "cart-item";
 
+      /* Dish thumbnail (matches order.html cart drawer design) */
+      const thumb = document.createElement("div");
+      thumb.className = "cart-item__thumb";
+      const thumbPath = resolveCartThumbPath(item);
+
+      if (thumbPath) {
+        const img = document.createElement("img");
+        img.src = thumbPath;
+        img.alt = item.name;
+        img.loading = "lazy";
+        img.onerror = function () {
+          img.onerror = null;
+          img.remove();
+          const letter = document.createElement("span");
+          letter.className = "cart-item__thumb-letter";
+          letter.textContent = (String(item.name || "M").trim().charAt(0) || "M").toUpperCase();
+          thumb.appendChild(letter);
+        };
+        thumb.appendChild(img);
+      } else {
+        const letter = document.createElement("span");
+        letter.className = "cart-item__thumb-letter";
+        letter.textContent = (String(item.name || "M").trim().charAt(0) || "M").toUpperCase();
+        thumb.appendChild(letter);
+      }
+
+      const info = document.createElement("div");
+      info.className = "cart-item__info";
+
       const top = document.createElement("div");
       top.className = "cart-item__top";
 
@@ -913,13 +966,13 @@
 
       top.appendChild(name);
       top.appendChild(price);
-      card.appendChild(top);
+      info.appendChild(top);
 
       if (item.summary) {
         const summary = document.createElement("p");
         summary.className = "cart-item__summary";
         summary.textContent = item.summary;
-        card.appendChild(summary);
+        info.appendChild(summary);
       }
 
       const bottom = document.createElement("div");
@@ -964,7 +1017,10 @@
 
       bottom.appendChild(stepper);
       bottom.appendChild(removeBtn);
-      card.appendChild(bottom);
+      info.appendChild(bottom);
+
+      card.appendChild(thumb);
+      card.appendChild(info);
 
       cartItemsEl.appendChild(card);
     });
@@ -1150,6 +1206,7 @@
       dishId: activeDish.id,
       name: activeDish.name + " (Custom)",
       unitPrice: unitPrice,
+      image: activeDish.imagePath || (typeof IMAGES === "object" && IMAGES !== null && IMAGES[activeDish.id] ? IMAGES[activeDish.id] : ""),
       summary: summary,
       customisations: {
         rotis: customState.rotis,
@@ -1391,6 +1448,7 @@
           return;
         }
         applyCatalogToUI(result.dishes, result.thaliOptions);
+        renderCart();
       } catch (err) {
         if (resultsCountEl) resultsCountEl.textContent = "Showing 0 dishes";
         const detail = err && err.code === "42501"

@@ -859,6 +859,7 @@
           dishId: dish.id,
           name: dish.name,
           unitPrice: dish.price,
+          image: dish.imagePath || (typeof IMAGES === "object" && IMAGES !== null && IMAGES[dish.id] ? IMAGES[dish.id] : ""),
           summary: ""
         });
         showToast(dish.name + " added to cart");
@@ -1160,19 +1161,42 @@
   /* ------------------------------------------------------------------------
      CART DRAWER & CHECKOUT
      ------------------------------------------------------------------------ */
+  function resolveCartThumbPath(item) {
+    if (!item) return "";
+    if (Array.isArray(menuDishes) && menuDishes.length > 0 && item.dishId) {
+      const matchedDish = menuDishes.find(function (d) { return d.id === item.dishId; });
+      if (matchedDish && matchedDish.imagePath) return matchedDish.imagePath;
+    }
+    if (item.image && typeof item.image === "string") return item.image;
+    if (item.dishId && typeof IMAGES === "object" && IMAGES !== null && IMAGES[item.dishId]) {
+      return IMAGES[item.dishId];
+    }
+    const cleanName = String(item.name || "").replace(/\s*\(Custom\)\s*$/i, "").toLowerCase().trim();
+    if (cleanName && Array.isArray(menuDishes) && menuDishes.length > 0) {
+      const byName = menuDishes.find(function (d) {
+        return String(d.name || "").toLowerCase().trim() === cleanName;
+      });
+      if (byName && byName.imagePath) return byName.imagePath;
+    }
+    return "";
+  }
+
   function addToCart(entry) {
     const existing = cart.find(function (item) {
       return item.key === entry.key;
     });
+    const resolvedImage = entry.image || resolveCartThumbPath(entry);
 
     if (existing) {
       existing.qty += 1;
+      if (!existing.image && resolvedImage) existing.image = resolvedImage;
     } else {
       cart.push({
         key: entry.key,
         dishId: entry.dishId,
         name: entry.name,
         unitPrice: entry.unitPrice,
+        image: resolvedImage || "",
         summary: entry.summary || "",
         customisations: entry.customisations || {},
         qty: 1
@@ -1642,15 +1666,10 @@
       const card = document.createElement("div");
       card.className = "cart-item";
 
-      /* Dish thumbnail (prefers live DB uploaded imagePath over local fallback) */
+      /* Dish thumbnail (persisted image -> live DB imagePath -> IMAGES map -> initial fallback) */
       const thumb = document.createElement("div");
       thumb.className = "cart-item__thumb";
-      const matchedDish = menuDishes.find(function (d) { return d.id === item.dishId; });
-      const thumbPath =
-        (matchedDish && matchedDish.imagePath) ||
-        (typeof IMAGES === "object" && IMAGES !== null && IMAGES[item.dishId]
-          ? IMAGES[item.dishId]
-          : "");
+      const thumbPath = resolveCartThumbPath(item);
 
       if (thumbPath) {
         const img = document.createElement("img");
@@ -1673,14 +1692,24 @@
         thumb.appendChild(letter);
       }
 
-      /* Item info */
+      /* Item info beside thumbnail */
       const info = document.createElement("div");
       info.className = "cart-item__info";
+
+      const topRow = document.createElement("div");
+      topRow.className = "cart-item__top";
 
       const name = document.createElement("div");
       name.className = "cart-item__name";
       name.textContent = item.name;
-      info.appendChild(name);
+
+      const price = document.createElement("div");
+      price.className = "cart-item__price";
+      price.textContent = formatINR(item.unitPrice * item.qty);
+
+      topRow.appendChild(name);
+      topRow.appendChild(price);
+      info.appendChild(topRow);
 
       if (item.summary) {
         const summary = document.createElement("p");
@@ -1689,12 +1718,10 @@
         info.appendChild(summary);
       }
 
-      const price = document.createElement("div");
-      price.className = "cart-item__price";
-      price.textContent = formatINR(item.unitPrice * item.qty);
-      info.appendChild(price);
+      /* Bottom controls row: quantity stepper + Remove */
+      const controls = document.createElement("div");
+      controls.className = "cart-item__bottom";
 
-      /* Compact orange quantity stepper */
       const stepper = document.createElement("div");
       stepper.className = "stepper";
 
@@ -1724,9 +1751,20 @@
       stepper.appendChild(qty);
       stepper.appendChild(inc);
 
+      const removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "cart-item__remove";
+      removeBtn.textContent = "Remove";
+      removeBtn.addEventListener("click", function () {
+        removeFromCart(item.key);
+      });
+
+      controls.appendChild(stepper);
+      controls.appendChild(removeBtn);
+      info.appendChild(controls);
+
       card.appendChild(thumb);
       card.appendChild(info);
-      card.appendChild(stepper);
 
       cartItemsEl.appendChild(card);
     });
@@ -1907,6 +1945,7 @@
       dishId: activeDish.id,
       name: activeDish.name + " (Custom)",
       unitPrice: unitPrice,
+      image: activeDish.imagePath || (typeof IMAGES === "object" && IMAGES !== null && IMAGES[activeDish.id] ? IMAGES[activeDish.id] : ""),
       summary: summary,
       customisations: {
         rotis: customState.rotis,
@@ -2296,6 +2335,7 @@
           return;
         }
         applyCatalogToUI(result.dishes, result.thaliOptions);
+        renderCart();
         const curUser = loadUser();
         if (curUser) renderOrderHistory(curUser);
       } catch (err) {
