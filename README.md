@@ -2,7 +2,8 @@
 
 Homestyle Indian meal ordering and Daily Tiffin subscription web application built for students and hostel/PG residents in **Lucknow, India**.
 
-> **Current Status (2026-12-30):** Phases 1–9 development & staging verification are **complete** on `moms-magic-staging` (`cgoyeohykdtbfceiyluc`). Production rollout (`006 → 008 → 009 → optional 010` on live Supabase `adrbdmqrhqnprvavxpio` + Git push + deploy) awaits owner approval.
+> **Current Status (2026-12-30):** **Release v1.0 is LIVE** (`8f7d16ff9f9fe66994321f18a4ea70e8984f2b6d`). Live Supabase (`adrbdmqrhqnprvavxpio`) runs `001`–`006` + `008` + `009` + `010` (`007` excluded).  
+> **Live Frontend:** https://mom-s-magic-landing-page.vercel.app · **Live API:** https://moms-magic-api.onrender.com/health
 
 ---
 
@@ -50,7 +51,7 @@ Proposed migration `009` (applied on staging) adds `tiffin_pause_requests` and v
 Proposed migration `010` (not yet applied) enforces authenticated-only `place_order` / `create_tiffin_subscription` at the database level.
 
 - Active migrations (`001`–`006`): `supabase/migrations/`
-- Proposals & rollbacks (`006_rollback`, `007`, `008`, `009`, `010`): `supabase/proposals/`
+- Applied upgrades on live & staging (`008`, `009`, `010`) + rollback references (`006_rollback`, `008_rollback`, `009_rollback`, `010_rollback`) + unapplied proposal (`007`): `supabase/proposals/`
 - Seed data: `supabase/seed.sql` (37 dishes, 30 add-ons, sample tiffin slots)
 
 ---

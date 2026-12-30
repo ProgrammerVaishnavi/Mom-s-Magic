@@ -177,7 +177,7 @@ check(
       headers: { "Content-Type": "application/json", Origin: "https://mom-s-magic-landing-page.vercel.app" },
       body: JSON.stringify({ items: [] })
     });
-    check("live Render rejects empty order (400)", rOrder.status === 400);
+    check("live Render rejects unauthenticated order (401)", rOrder.status === 401);
 
     for (const table of ["profiles", "addresses", "orders", "order_items", "tiffin_subscriptions"]) {
       const r = await fetch(`${url}/rest/v1/${table}?select=id`, { headers: h });

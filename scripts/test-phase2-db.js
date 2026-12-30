@@ -183,21 +183,35 @@ if (RUN_LIVE) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ p_payload: { customer_name: "Audit", customer_email: "audit@example.com", customer_phone: "9999999999", delivery_address: "Audit", items: [{ dish_id: "dal-tadka-thali", quantity: -5 }] } })
     });
-    check("live place_order rejects negative quantity", negOrder.status === 400 && /invalid quantity/i.test(negOrder.text), negOrder.text);
+    // Post-010 policy: anon callers are blocked at the privilege boundary (401/403 + 42501).
+    // Authenticated input validation (negative qty, sold-out, past date) is covered in staging suites.
+    check(
+      "live anon place_order blocked by 010 auth policy (negative qty probe)",
+      (negOrder.status === 401 || negOrder.status === 403) && /42501|permission denied/i.test(negOrder.text),
+      negOrder.text
+    );
 
     const soldOutOrder = await req("/rest/v1/rpc/place_order", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ p_payload: { customer_name: "Audit", customer_email: "audit@example.com", customer_phone: "9999999999", delivery_address: "Audit", items: [{ dish_id: "jeera-rice-dal", quantity: 1 }] } })
     });
-    check("live place_order rejects sold-out dish (jeera-rice-dal)", soldOutOrder.status === 400 && /sold out/i.test(soldOutOrder.text), soldOutOrder.text);
+    check(
+      "live anon place_order blocked by 010 auth policy (sold-out probe)",
+      (soldOutOrder.status === 401 || soldOutOrder.status === 403) && /42501|permission denied/i.test(soldOutOrder.text),
+      soldOutOrder.text
+    );
 
     const pastTiffin = await req("/rest/v1/rpc/create_tiffin_subscription", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ p_payload: { customer_email: "audit@example.com", delivery_address: "Audit", plan_type: "one-day", start_date: "2020-01-01", slots: [{ slot: "lunch" }] } })
     });
-    check("live create_tiffin_subscription rejects past IST date", pastTiffin.status === 400 && /past/i.test(pastTiffin.text), pastTiffin.text);
+    check(
+      "live anon create_tiffin_subscription blocked by 010 auth policy (past-date probe)",
+      (pastTiffin.status === 401 || pastTiffin.status === 403) && /42501|permission denied/i.test(pastTiffin.text),
+      pastTiffin.text
+    );
 
     // Check migration 006 state (bucket metadata endpoint can return 404 to anon even when bucket exists;
     // verify via public object URL: NoSuchKey = bucket exists, NoSuchBucket = bucket missing)
