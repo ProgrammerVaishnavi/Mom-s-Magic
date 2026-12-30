@@ -1409,6 +1409,9 @@
     if (!addressVal) {
       addressErrorEl.textContent = "Please enter your delivery address.";
       valid = false;
+    } else if (typeof MomsMagicLocation !== "undefined" && MomsMagicLocation.isDeliveryBlocked()) {
+      addressErrorEl.textContent = MomsMagicLocation.getDeliveryBlockMessage();
+      valid = false;
     }
 
     if ((planState.pauseFrom && !planState.pauseTo) || (!planState.pauseFrom && planState.pauseTo)) {

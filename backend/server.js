@@ -18,8 +18,9 @@ const IS_PROD = process.env.NODE_ENV === "production";
 const SUPABASE_URL = (process.env.SUPABASE_URL || "").trim();
 const SUPABASE_ANON_KEY = (process.env.SUPABASE_ANON_KEY || "").trim();
 const PEXELS_API_KEY = (process.env.PEXELS_API_KEY || "").trim();
+const GEOAPIFY_API_KEY = (process.env.GEOAPIFY_API_KEY || "").trim();
 
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:8080,http://127.0.0.1:8080")
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:8080,http://127.0.0.1:8080,http://localhost:8089,http://127.0.0.1:8089")
   .split(",")
   .map((s) => s.trim().replace(/\/+$/, ""))
   .filter(Boolean);
@@ -112,6 +113,7 @@ app.get("/health", (_req, res) => {
     service: "moms-magic-api",
     supabaseConfigured: hasSupabaseConfig(),
     pexelsProxyConfigured: Boolean(PEXELS_API_KEY),
+    geoapifyConfigured: Boolean(GEOAPIFY_API_KEY),
     timeIST: getTodayIST()
   });
 });
@@ -252,6 +254,260 @@ app.post("/api/tiffin/subscriptions", writeLimiter, async (req, res, next) => {
     return res.status(201).json(data);
   } catch (err) {
     return next(err);
+  }
+});
+
+/* --------------------------------------------------------------------------
+   Location Autocomplete & Reverse Geocoding Proxy (Geoapify — private key)
+   -------------------------------------------------------------------------- */
+const LOCATION_CACHE_TTL_MS = 5 * 60 * 1000;
+const locationCache = new Map();
+const locationLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many location lookups. Please wait a moment and try again." }
+});
+
+function getCachedLocation(key) {
+  const entry = locationCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    locationCache.delete(key);
+    return null;
+  }
+  return entry.value;
+}
+
+function setCachedLocation(key, value) {
+  if (locationCache.size >= 500) {
+    const oldestKey = locationCache.keys().next().value;
+    if (oldestKey !== undefined) locationCache.delete(oldestKey);
+  }
+  locationCache.set(key, { value, expiresAt: Date.now() + LOCATION_CACHE_TTL_MS });
+}
+
+function isLucknowLocation(props) {
+  if (!props || typeof props !== "object") return false;
+  const fields = [
+    props.city,
+    props.county,
+    props.state_district,
+    props.municipality,
+    props.district,
+    props.suburb
+  ]
+    .map((v) => String(v || "").toLowerCase().trim())
+    .filter(Boolean);
+
+  if (fields.some((val) => /\blucknow\b/.test(val))) return true;
+
+  const postcode = String(props.postcode || "").replace(/\s+/g, "");
+  if (/^226\d{3}$/.test(postcode)) return true;
+
+  const formatted = String(props.formatted || "").toLowerCase();
+  if (/\blucknow\b/.test(formatted)) return true;
+
+  return false;
+}
+
+function normalizeGeoapifyFeature(feature) {
+  const props = (feature && feature.properties) || {};
+  const label = String(props.formatted || [props.address_line1, props.address_line2].filter(Boolean).join(", ")).trim();
+  const area = String(props.suburb || props.neighbourhood || props.district || props.address_line1 || "").trim();
+  const city = String(props.city || props.county || props.state_district || "").trim();
+  const state = String(props.state || "").trim();
+  const postcode = String(props.postcode || "").trim();
+  const lat = Number.isFinite(Number(props.lat)) ? Number(props.lat) : null;
+  const lon = Number.isFinite(Number(props.lon)) ? Number(props.lon) : null;
+  const countryCode = String(props.country_code || "").toLowerCase().trim();
+  return {
+    id: String(props.place_id || `${lat},${lon},${label}`).slice(0, 120),
+    label,
+    area,
+    city,
+    state,
+    postcode,
+    lat,
+    lon,
+    countryCode,
+    inLucknow: isLucknowLocation(props)
+  };
+}
+
+app.get("/api/location/autocomplete", locationLimiter, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const text = typeof req.query.text === "string" ? req.query.text.trim().slice(0, 120) : "";
+
+  if (text.length < 2) {
+    return res.json({ configured: Boolean(GEOAPIFY_API_KEY), suggestions: [] });
+  }
+  if (!GEOAPIFY_API_KEY) {
+    return res.status(503).json({
+      configured: false,
+      suggestions: [],
+      error: "Location autocomplete is not configured on the server yet."
+    });
+  }
+
+  const cacheKey = `ac::${text.toLowerCase()}`;
+  const cached = getCachedLocation(cacheKey);
+  if (cached) {
+    return res.json({ configured: true, suggestions: cached, cached: true });
+  }
+
+  try {
+    // 1. Search within the greater Lucknow bounding box first so local areas
+    //    like "Indira Nagar" or "Gomti Nagar" aren't outranked by other states.
+    const lkoRectParams = new URLSearchParams({
+      text,
+      limit: "6",
+      lang: "en",
+      filter: "rect:80.70,26.65,81.20,27.05",
+      apiKey: GEOAPIFY_API_KEY
+    });
+    const fetchGeo = async (params) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      try {
+        const r = await fetch(`https://api.geoapify.com/v1/geocode/autocomplete?${params.toString()}`, {
+          signal: controller.signal
+        });
+        if (!r.ok) return { ok: false, features: [] };
+        const json = await r.json();
+        return { ok: true, features: Array.isArray(json && json.features) ? json.features : [] };
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    const localResult = await fetchGeo(lkoRectParams);
+    let combined = localResult.features.map(normalizeGeoapifyFeature).filter((item) => item.label.length > 0);
+    let anyOk = localResult.ok;
+
+    // 2. If fewer than 4 local Lucknow matches, widen to India (with Lucknow bias)
+    //    so users searching another city still see clear "Outside Lucknow" feedback.
+    if (combined.length < 4) {
+      const indiaParams = new URLSearchParams({
+        text,
+        limit: "6",
+        lang: "en",
+        filter: "countrycode:in",
+        bias: "proximity:80.9462,26.8467",
+        apiKey: GEOAPIFY_API_KEY
+      });
+      const widerResult = await fetchGeo(indiaParams);
+      anyOk = anyOk || widerResult.ok;
+      const seen = new Set(combined.map((item) => item.id));
+      for (const item of widerResult.features.map(normalizeGeoapifyFeature)) {
+        if (item.label.length > 0 && !seen.has(item.id)) {
+          seen.add(item.id);
+          combined.push(item);
+        }
+      }
+    }
+
+    if (!anyOk) {
+      return res.status(502).json({
+        configured: true,
+        suggestions: [],
+        error: "Location lookup failed. Please type your area manually."
+      });
+    }
+
+    // Prioritize Lucknow results first and cap at 6 suggestions
+    combined.sort((a, b) => Number(b.inLucknow) - Number(a.inLucknow));
+    const suggestions = combined.slice(0, 6);
+
+    setCachedLocation(cacheKey, suggestions);
+    return res.json({ configured: true, suggestions });
+  } catch {
+    return res.status(502).json({
+      configured: true,
+      suggestions: [],
+      error: "Location service is temporarily unavailable."
+    });
+  }
+});
+
+app.get("/api/location/reverse", locationLimiter, async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  const lat = Number(req.query.lat);
+  const lon = Number(req.query.lon);
+
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lon) ||
+    lat < -90 ||
+    lat > 90 ||
+    lon < -180 ||
+    lon > 180
+  ) {
+    return res.status(400).json({ error: "Invalid latitude or longitude." });
+  }
+  if (!GEOAPIFY_API_KEY) {
+    return res.status(503).json({
+      configured: false,
+      location: null,
+      error: "Location detection is not configured on the server yet."
+    });
+  }
+
+  const roundedLat = lat.toFixed(4);
+  const roundedLon = lon.toFixed(4);
+  const cacheKey = `rev::${roundedLat},${roundedLon}`;
+  const cached = getCachedLocation(cacheKey);
+  if (cached) {
+    return res.json({ configured: true, location: cached, cached: true });
+  }
+
+  try {
+    const params = new URLSearchParams({
+      lat: String(lat),
+      lon: String(lon),
+      lang: "en",
+      apiKey: GEOAPIFY_API_KEY
+    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7000);
+    let response;
+    try {
+      response = await fetch(`https://api.geoapify.com/v1/geocode/reverse?${params.toString()}`, {
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (!response.ok) {
+      return res.status(502).json({
+        configured: true,
+        location: null,
+        error: "Could not resolve your current location. Please type your area manually."
+      });
+    }
+
+    const data = await response.json();
+    const feature = data && Array.isArray(data.features) ? data.features[0] : null;
+    const location = feature ? normalizeGeoapifyFeature(feature) : null;
+
+    if (!location || !location.label) {
+      return res.status(404).json({
+        configured: true,
+        location: null,
+        error: "Could not find an address for your coordinates."
+      });
+    }
+
+    setCachedLocation(cacheKey, location);
+    return res.json({ configured: true, location });
+  } catch {
+    return res.status(502).json({
+      configured: true,
+      location: null,
+      error: "Location service is temporarily unavailable."
+    });
   }
 });
 

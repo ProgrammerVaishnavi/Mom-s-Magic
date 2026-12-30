@@ -1256,6 +1256,11 @@
 
   async function placeOrderFromSavedAddress() {
     if (isPlacingOrder) return;
+    if (typeof MomsMagicLocation !== "undefined" && MomsMagicLocation.isDeliveryBlocked()) {
+      showToast(MomsMagicLocation.getDeliveryBlockMessage());
+      if (locationInput) locationInput.focus();
+      return;
+    }
     const currentUser = loadUser();
     if (!currentUser || !currentUser.email || cart.length === 0) return;
     const addresses = getUserAddresses(currentUser.email);
@@ -1865,6 +1870,9 @@
     }
     if (!addressVal) {
       checkoutAddressError.textContent = "Please enter your delivery address.";
+      valid = false;
+    } else if (typeof MomsMagicLocation !== "undefined" && MomsMagicLocation.isDeliveryBlocked()) {
+      checkoutAddressError.textContent = MomsMagicLocation.getDeliveryBlockMessage();
       valid = false;
     }
 

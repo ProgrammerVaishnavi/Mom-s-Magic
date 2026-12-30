@@ -1217,6 +1217,9 @@
     if (!addressVal) {
       checkoutAddressError.textContent = "Please enter your delivery address.";
       valid = false;
+    } else if (typeof MomsMagicLocation !== "undefined" && MomsMagicLocation.isDeliveryBlocked()) {
+      checkoutAddressError.textContent = MomsMagicLocation.getDeliveryBlockMessage();
+      valid = false;
     }
 
     if (!valid || isPlacingOrder) return;

@@ -23,3 +23,5 @@ services:
         sync: false
       - key: PEXELS_API_KEY
         sync: false # optional: enables /api/photos proxy without exposing key on Vercel
+      - key: GEOAPIFY_API_KEY
+        sync: false # optional: enables /api/location/* autocomplete & reverse geocoding proxy without exposing key on Vercel
