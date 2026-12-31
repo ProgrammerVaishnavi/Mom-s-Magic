@@ -210,6 +210,7 @@
       picture: (profileRow && profileRow.avatar_url) || meta.avatar_url || meta.picture || null,
       provider: provider,
       role: (profileRow && profileRow.role) || "customer",
+      isAdmin: Boolean(profileRow && profileRow.is_admin === true),
       loggedInAt: sbUser.last_sign_in_at || new Date().toISOString()
     };
   }
@@ -244,6 +245,7 @@
       picture: user.picture || null,
       provider: user.provider || "email",
       role: user.role || "customer",
+      isAdmin: Boolean(user.isAdmin === true),
       loggedInAt: user.loggedInAt || new Date().toISOString()
     };
     try {
@@ -276,13 +278,17 @@
   async function fetchOwnProfile(client, userId) {
     if (!client || !userId) return null;
     try {
-      const { data, error } = await client
-        .from("profiles")
-        .select("name, phone, avatar_url, role")
-        .eq("id", userId)
-        .maybeSingle();
-      if (error) return null;
-      return data || null;
+      const [{ data, error }, adminRes] = await Promise.all([
+        client
+          .from("profiles")
+          .select("name, phone, avatar_url, role")
+          .eq("id", userId)
+          .maybeSingle(),
+        client.rpc("is_admin").then(function (r) { return r; }).catch(function () { return { data: false, error: true }; })
+      ]);
+      const isAdminVerified = Boolean(adminRes && !adminRes.error && adminRes.data === true);
+      if (error) return isAdminVerified ? { role: "admin", is_admin: true } : null;
+      return Object.assign({}, data || {}, { is_admin: isAdminVerified });
     } catch {
       return null;
     }
@@ -750,6 +756,15 @@
 
     menuList.appendChild(ordersLink);
     menuList.appendChild(tiffinLink);
+    if (user && user.isAdmin === true) {
+      const adminLink = document.createElement("a");
+      adminLink.className = "nav-profile__item";
+      adminLink.href = "admin.html";
+      adminLink.setAttribute("role", "menuitem");
+      adminLink.textContent = "Admin Dashboard";
+      menuList.appendChild(adminLink);
+      adminLink.addEventListener("click", function () { setOpen(false); });
+    }
     menuList.appendChild(divider);
     menuList.appendChild(logoutBtn);
 

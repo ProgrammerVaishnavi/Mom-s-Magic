@@ -132,6 +132,10 @@
             <span>Kitchen Administrator</span>
           </div>
         </div>
+        <a class="adm-logout-btn" href="index.html" style="text-decoration:none;margin-bottom:0.15rem;" title="View Customer Website">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          <span class="adm-hide-collapsed">View Customer Website</span>
+        </a>
         <button type="button" class="adm-logout-btn" id="sidebar-logout-btn" title="Logout">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span class="adm-hide-collapsed">Logout</span>
@@ -191,7 +195,7 @@
                 <span id="profile-pop-email">—</span>
               </div>
               <button type="button" class="adm-popover__item" data-jump="settings">Settings</button>
-              <a class="adm-popover__item" href="order.html">Open Customer Store</a>
+              <a class="adm-popover__item" href="index.html">View Customer Website</a>
               <button type="button" class="adm-popover__item adm-popover__item--danger" id="topbar-logout-btn">Logout</button>
             </div>
           </div>
@@ -678,7 +682,7 @@
 
   <script src="assets/js/api-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/js/auth.js"></script>
+  <script src="assets/js/auth.js?v=20261231h"></script>
   <script src="assets/data/delivery.js"></script>
   <script src="assets/data/payment-config.js?v=20261231f"></script>
   <script src="assets/data/images.js"></script>
