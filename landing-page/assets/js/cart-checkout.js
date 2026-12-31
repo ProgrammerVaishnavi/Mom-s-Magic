@@ -56,6 +56,8 @@
       p.setAttribute("d", "M3 21V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14M3 14h18M7 9h2M15 9h2M7 17v4M17 17v4");
     } else if (label === "PG") {
       p.setAttribute("d", "M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8M2 16h20M6 10V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3");
+    } else if (label === "Work") {
+      p.setAttribute("d", "M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm5 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18");
     } else if (label === "Other") {
       p.setAttribute("d", "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 10m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0");
     } else {

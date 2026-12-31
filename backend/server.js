@@ -312,18 +312,52 @@ function isLucknowLocation(props) {
   return false;
 }
 
+function normalizeCompact(val) {
+  return String(val || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+function tokenizeQuery(val) {
+  return String(val || "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((tok) => tok.length >= 2 && !["lucknow", "lko", "up", "uttar", "pradesh", "india", "in"].includes(tok));
+}
+
+function isTransitFeature(props, item) {
+  const cat = String((props && props.category) || (item && item.category) || "").toLowerCase();
+  if (/^(public_transport|railway|airport|transport\.rail|transport\.air)\b/.test(cat)) {
+    return true;
+  }
+  const primary = String((props && props.name) || (item && item.title) || "").toLowerCase();
+  return /\b(railway\s+station|train\s+station|junction|airport|aerodrome|bus\s+stand|bus\s+stop|bus\s+station|metro\s+station)\b/.test(primary);
+}
+
 function normalizeGeoapifyFeature(feature) {
   const props = (feature && feature.properties) || {};
+  const resultType = String(props.result_type || "").toLowerCase().trim();
+  const category = String(props.category || "").toLowerCase().trim();
+  const name = String(props.name || "").trim();
+  const line1 = String(props.address_line1 || "").trim();
   const label = String(props.formatted || [props.address_line1, props.address_line2].filter(Boolean).join(", ")).trim();
-  const area = String(props.suburb || props.neighbourhood || props.district || props.address_line1 || "").trim();
+  const suburb = String(props.suburb || props.neighbourhood || props.quarter || "").trim();
+  const district = String(props.district || "").trim();
   const city = String(props.city || props.county || props.state_district || "").trim();
+  const area = String(suburb || district || line1 || "").trim();
   const state = String(props.state || "").trim();
   const postcode = String(props.postcode || "").trim();
   const lat = Number.isFinite(Number(props.lat)) ? Number(props.lat) : null;
   const lon = Number.isFinite(Number(props.lon)) ? Number(props.lon) : null;
   const countryCode = String(props.country_code || "").toLowerCase().trim();
+  const confidence = Number.isFinite(Number(props.rank && props.rank.confidence))
+    ? Number(props.rank.confidence)
+    : 0;
+  const isLocality = ["suburb", "neighbourhood", "quarter", "city_block", "district", "locality", "city", "town", "village"].includes(resultType);
+  const title = isLocality
+    ? (suburb || name || district || city || label)
+    : (name || line1 || suburb || district || city || label);
   return {
     id: String(props.place_id || `${lat},${lon},${label}`).slice(0, 120),
+    title,
     label,
     area,
     city,
@@ -332,7 +366,91 @@ function normalizeGeoapifyFeature(feature) {
     lat,
     lon,
     countryCode,
-    inLucknow: isLucknowLocation(props)
+    resultType,
+    category,
+    inLucknow: isLucknowLocation(props),
+    _confidence: confidence,
+    _isTransit: isTransitFeature(props, { title, category })
+  };
+}
+
+function scoreGeoapifyCandidate(item, rawQuery, coreQuery) {
+  const wantsTransit = /\b(station|railway|train|junction|jn|airport|aerodrome|terminal|metro|bus\s*stop|bus\s*stand)\b/i.test(rawQuery);
+  const qCompact = normalizeCompact(coreQuery || rawQuery);
+  const titleCompact = normalizeCompact(item.title);
+  const areaCompact = normalizeCompact(item.area);
+  const labelCompact = normalizeCompact(item.label);
+  const coreTokens = tokenizeQuery(coreQuery || rawQuery);
+
+  let score = 0;
+  if (item.inLucknow) score += 100;
+
+  let textMatch = false;
+  if (qCompact) {
+    if (titleCompact === qCompact || areaCompact === qCompact) {
+      score += 120;
+      textMatch = true;
+    } else if (titleCompact.startsWith(qCompact) || areaCompact.startsWith(qCompact)) {
+      score += 80;
+      textMatch = true;
+    } else if (titleCompact.includes(qCompact) || areaCompact.includes(qCompact)) {
+      score += 55;
+      textMatch = true;
+    } else if (labelCompact.includes(qCompact)) {
+      score += 35;
+      textMatch = true;
+    }
+  }
+
+  let matchedTokens = 0;
+  for (const tok of coreTokens) {
+    if (labelCompact.includes(tok)) matchedTokens++;
+  }
+  if (coreTokens.length > 0) {
+    score += Math.round(25 * (matchedTokens / coreTokens.length));
+    if (matchedTokens === 0 && !textMatch) score -= 120;
+  }
+
+  if (["suburb", "neighbourhood", "quarter", "city_block", "district", "locality"].includes(item.resultType)) {
+    score += 60;
+  } else if (["city", "town", "village", "postcode"].includes(item.resultType)) {
+    score += 35;
+  } else if (["street", "building"].includes(item.resultType)) {
+    score += 25;
+  } else if (item.resultType === "amenity") {
+    score += 5;
+  }
+
+  score += Math.round(15 * (item._confidence || 0));
+
+  if (item._isTransit && !wantsTransit) {
+    score -= 90;
+  }
+
+  return {
+    score,
+    textMatch,
+    fullTokenMatch: coreTokens.length === 0 || matchedTokens === coreTokens.length,
+    isTransit: item._isTransit,
+    wantsTransit
+  };
+}
+
+function stripInternalGeoFields(item) {
+  return {
+    id: item.id,
+    title: item.title,
+    label: item.label,
+    area: item.area,
+    city: item.city,
+    state: item.state,
+    postcode: item.postcode,
+    lat: item.lat,
+    lon: item.lon,
+    countryCode: item.countryCode,
+    resultType: item.resultType,
+    category: item.category,
+    inLucknow: item.inLucknow
   };
 }
 
@@ -351,22 +469,19 @@ app.get("/api/location/autocomplete", locationLimiter, async (req, res) => {
     });
   }
 
-  const cacheKey = `ac::${text.toLowerCase()}`;
+  const cacheKey = `ac::v2::${text.toLowerCase()}`;
   const cached = getCachedLocation(cacheKey);
   if (cached) {
     return res.json({ configured: true, suggestions: cached, cached: true });
   }
 
   try {
-    // 1. Search within the greater Lucknow bounding box first so local areas
-    //    like "Indira Nagar" or "Gomti Nagar" aren't outranked by other states.
-    const lkoRectParams = new URLSearchParams({
-      text,
-      limit: "6",
-      lang: "en",
-      filter: "rect:80.70,26.65,81.20,27.05",
-      apiKey: GEOAPIFY_API_KEY
-    });
+    // Strip trailing ", Lucknow..." when querying inside the Lucknow bounding box
+    // because Geoapify returns higher-confidence suburb matches for "Rajajipuram"
+    // than for "Rajajipuram Lucknow".
+    const coreText = text.replace(/[\s,]+lucknow\b.*$/i, "").trim();
+    const localQuery = coreText.length >= 2 ? coreText : text;
+
     const fetchGeo = async (params) => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 7000);
@@ -382,6 +497,14 @@ app.get("/api/location/autocomplete", locationLimiter, async (req, res) => {
       }
     };
 
+    const lkoRectParams = new URLSearchParams({
+      text: localQuery,
+      limit: "12",
+      lang: "en",
+      filter: "rect:80.70,26.65,81.20,27.05",
+      apiKey: GEOAPIFY_API_KEY
+    });
+
     const localResult = await fetchGeo(lkoRectParams);
     let combined = localResult.features.map(normalizeGeoapifyFeature).filter((item) => item.label.length > 0);
     let anyOk = localResult.ok;
@@ -391,7 +514,7 @@ app.get("/api/location/autocomplete", locationLimiter, async (req, res) => {
     if (combined.length < 4) {
       const indiaParams = new URLSearchParams({
         text,
-        limit: "6",
+        limit: "8",
         lang: "en",
         filter: "countrycode:in",
         bias: "proximity:80.9462,26.8467",
@@ -416,9 +539,35 @@ app.get("/api/location/autocomplete", locationLimiter, async (req, res) => {
       });
     }
 
-    // Prioritize Lucknow results first and cap at 6 suggestions
-    combined.sort((a, b) => Number(b.inLucknow) - Number(a.inLucknow));
-    const suggestions = combined.slice(0, 6);
+    // Score, deduplicate, and filter out unrelated transit/noise matches
+    const scored = combined.map((item) => ({
+      item,
+      meta: scoreGeoapifyCandidate(item, text, localQuery)
+    }));
+
+    const hasStrongLocal = scored.some(
+      (x) => x.item.inLucknow && (x.meta.textMatch || x.meta.fullTokenMatch) && !x.meta.isTransit
+    );
+
+    let filtered = scored;
+    if (hasStrongLocal) {
+      filtered = scored.filter(
+        (x) => (x.meta.textMatch || x.meta.fullTokenMatch) && (x.meta.wantsTransit || !x.meta.isTransit)
+      );
+      if (filtered.length === 0) filtered = scored;
+    }
+
+    filtered.sort((a, b) => b.meta.score - a.meta.score);
+
+    const seenLabels = new Set();
+    const suggestions = [];
+    for (const entry of filtered) {
+      const labelKey = normalizeCompact(entry.item.label);
+      if (seenLabels.has(labelKey)) continue;
+      seenLabels.add(labelKey);
+      suggestions.push(stripInternalGeoFields(entry.item));
+      if (suggestions.length >= 6) break;
+    }
 
     setCachedLocation(cacheKey, suggestions);
     return res.json({ configured: true, suggestions });

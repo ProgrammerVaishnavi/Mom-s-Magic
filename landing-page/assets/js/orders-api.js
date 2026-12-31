@@ -42,10 +42,18 @@
   }
 
   // Explicit column lists: tries proposal 011 columns first, falls back cleanly
-  // to base v1.0 columns on Postgres error 42703 (undefined_column).
+  // to base v1.0 columns on Postgres 42703 or PostgREST PGRST204 (schema cache).
   const ADDRESS_COLS_BASE = "id, label, recipient_name, phone, full_address, area, is_default, created_at";
   const ADDRESS_COLS_EXTENDED =
     ADDRESS_COLS_BASE + ", details, city, pincode, landmark, delivery_instructions, latitude, longitude, in_lucknow";
+  const ALLOWED_LABELS_EXTENDED = ["Home", "Hostel", "PG", "Work", "Other"];
+  const ALLOWED_LABELS_BASE = ["Home", "Hostel", "PG", "Other"];
+
+  function parseCoord(val) {
+    if (val === null || val === undefined || val === "") return null;
+    const n = Number(val);
+    return Number.isFinite(n) ? n : null;
+  }
 
   function mapAddressRow(row) {
     return {
@@ -60,15 +68,23 @@
       landmark: row.landmark || "",
       instructions: row.delivery_instructions || "",
       details: row.details && typeof row.details === "object" ? row.details : {},
-      lat: typeof row.latitude === "number" ? row.latitude : null,
-      lon: typeof row.longitude === "number" ? row.longitude : null,
+      lat: parseCoord(row.latitude),
+      lon: parseCoord(row.longitude),
       inLucknow: typeof row.in_lucknow === "boolean" ? row.in_lucknow : null,
       isDefault: Boolean(row.is_default)
     };
   }
 
   function isUndefinedColumnError(err) {
-    return Boolean(err && (err.code === "42703" || /column .* does not exist/i.test(String(err.message || ""))));
+    if (!err) return false;
+    const code = String(err.code || "");
+    const msg = String(err.message || "");
+    return (
+      code === "42703" ||
+      code === "PGRST204" ||
+      /column .* does not exist/i.test(msg) ||
+      /could not find the ['"].+['"] column of ['"].+['"] in the schema cache/i.test(msg)
+    );
   }
 
   /**
@@ -100,7 +116,7 @@
 
   /**
    * Inserts or updates one address owned by the logged-in customer.
-   * Backward-compatible with both pre-011 and post-011 schemas.
+   * Backward-compatible with both pre-011 and post-011 schemas (42703 & PGRST204).
    */
   async function saveAddress(addr) {
     const client = getClient();
@@ -108,24 +124,39 @@
     const uid = await getAuthenticatedUserId(client);
     if (!uid) throw new Error("Please log in to save a delivery address.");
 
+    const rawLabel = String(addr.label || "Home").trim();
+    const extLabel = ALLOWED_LABELS_EXTENDED.includes(rawLabel) ? rawLabel : "Home";
+    const baseLabel = ALLOWED_LABELS_BASE.includes(extLabel) ? extLabel : "Other";
+    const fullText = String(addr.address || "").trim();
+    const baseFullText =
+      extLabel === "Work" && baseLabel === "Other" && !/^work\s*:/i.test(fullText)
+        ? "Work: " + fullText
+        : fullText;
+
     const basePayload = {
-      label: ["Home", "Hostel", "PG", "Other"].includes(addr.label) ? addr.label : "Home",
+      label: baseLabel,
       recipient_name: String(addr.name || "").trim(),
       phone: String(addr.phone || "").trim(),
-      full_address: String(addr.address || "").trim(),
+      full_address: baseFullText,
       area: addr.area ? String(addr.area).trim() : null
     };
 
-    const extendedPayload = Object.assign({}, basePayload, {
+    const pincodeClean = addr.pincode ? String(addr.pincode).replace(/\D/g, "").trim() : "";
+    const extendedPayload = {
+      label: extLabel,
+      recipient_name: basePayload.recipient_name,
+      phone: basePayload.phone,
+      full_address: fullText,
+      area: basePayload.area,
       details: addr.details && typeof addr.details === "object" ? addr.details : {},
       city: addr.city ? String(addr.city).trim() : "Lucknow",
-      pincode: addr.pincode && /^\d{6}$/.test(String(addr.pincode).trim()) ? String(addr.pincode).trim() : null,
+      pincode: /^\d{6}$/.test(pincodeClean) ? pincodeClean : null,
       landmark: addr.landmark ? String(addr.landmark).trim() : null,
       delivery_instructions: addr.instructions ? String(addr.instructions).trim() : null,
-      latitude: Number.isFinite(Number(addr.lat)) ? Number(addr.lat) : null,
-      longitude: Number.isFinite(Number(addr.lon)) ? Number(addr.lon) : null,
+      latitude: parseCoord(addr.lat),
+      longitude: parseCoord(addr.lon),
       in_lucknow: typeof addr.inLucknow === "boolean" ? addr.inLucknow : null
-    });
+    };
 
     const isUuid = typeof addr.id === "string" && /^[0-9a-f-]{36}$/i.test(addr.id);
 

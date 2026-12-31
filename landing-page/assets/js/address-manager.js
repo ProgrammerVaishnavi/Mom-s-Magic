@@ -2,7 +2,7 @@
    Mom's Magic — Reusable Map-Based Structured Address Manager
    - Leaflet.js interactive map with private backend Geoapify tile proxy
      (keeps GEOAPIFY_API_KEY strictly on the server; zero browser key leaks).
-   - Structured fields for Home, Hostel, PG, and Other.
+   - Structured fields for Home, Hostel, PG, Work, and Other.
    - Explicit GPS action only (never auto-prompts for location permission).
    - Graceful manual fallback if map tiles / Leaflet CDN are unavailable.
    - Backward-compatible with pre-011 & post-011 public.addresses schema.
@@ -33,9 +33,15 @@
       { key: "roomNo", label: "Room number", placeholder: "e.g., 104", required: true },
       { key: "floor", label: "Floor (optional)", placeholder: "e.g., 1st floor", required: false }
     ],
+    Work: [
+      { key: "officeNo", label: "Office / Flat / Room number", placeholder: "e.g., Suite 402", required: true },
+      { key: "buildingName", label: "Building / Company name", placeholder: "e.g., Cyber Heights", required: true },
+      { key: "floor", label: "Floor (optional)", placeholder: "e.g., 4th floor", required: false }
+    ],
     Other: [
-      { key: "buildingName", label: "Building / Location name", placeholder: "e.g., Office / Library", required: true },
-      { key: "addressDetails", label: "Address details", placeholder: "e.g., Wing, gate, or desk info", required: true, full: true }
+      { key: "buildingName", label: "Building / Location name", placeholder: "e.g., Library / Studio", required: true },
+      { key: "floor", label: "Floor (optional)", placeholder: "e.g., Ground floor", required: false },
+      { key: "addressDetails", label: "House / Flat / Room / Details", placeholder: "e.g., Wing, gate, or desk info", required: true, full: true }
     ]
   };
 
@@ -97,6 +103,8 @@
       p.setAttribute("d", "M3 21V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14M3 14h18M7 9h2M15 9h2M7 17v4M17 17v4");
     } else if (label === "PG") {
       p.setAttribute("d", "M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8M2 16h20M6 10V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3");
+    } else if (label === "Work") {
+      p.setAttribute("d", "M3 7h18v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm5 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18");
     } else if (label === "Other") {
       p.setAttribute("d", "M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0ZM12 10m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0");
     } else {
@@ -136,25 +144,36 @@
 
   function formatStructuredAddress(label, details, common) {
     const parts = [];
+    const fmtFloor = function (v) {
+      const s = String(v || "").trim();
+      return s ? (/^floor\b/i.test(s) ? s : "Floor " + s) : "";
+    };
     if (label === "Home") {
-      if (details.flatNo) parts.push("Flat " + details.flatNo);
+      if (details.flatNo) parts.push(/^flat\b/i.test(details.flatNo) ? details.flatNo : "Flat " + details.flatNo);
       if (details.buildingName) parts.push(details.buildingName);
-      if (details.floor) parts.push("Floor " + details.floor);
+      if (details.floor) parts.push(fmtFloor(details.floor));
     } else if (label === "Hostel") {
       if (details.hostelName) parts.push(details.hostelName);
-      if (details.roomNo) parts.push("Room " + details.roomNo);
-      if (details.floor) parts.push("Floor " + details.floor);
+      if (details.roomNo) parts.push(/^room\b/i.test(details.roomNo) ? details.roomNo : "Room " + details.roomNo);
+      if (details.floor) parts.push(fmtFloor(details.floor));
       if (details.college) parts.push(details.college);
     } else if (label === "PG") {
       if (details.pgName) parts.push(details.pgName);
-      if (details.roomNo) parts.push("Room " + details.roomNo);
-      if (details.floor) parts.push("Floor " + details.floor);
+      if (details.roomNo) parts.push(/^room\b/i.test(details.roomNo) ? details.roomNo : "Room " + details.roomNo);
+      if (details.floor) parts.push(fmtFloor(details.floor));
+    } else if (label === "Work") {
+      if (details.officeNo) parts.push(details.officeNo);
+      if (details.buildingName) parts.push(details.buildingName);
+      if (details.floor) parts.push(fmtFloor(details.floor));
     } else {
       if (details.buildingName) parts.push(details.buildingName);
+      if (details.floor) parts.push(fmtFloor(details.floor));
       if (details.addressDetails) parts.push(details.addressDetails);
     }
     if (common.area) parts.push(common.area);
-    if (common.landmark) parts.push("Near " + common.landmark);
+    if (common.landmark) {
+      parts.push(/^near\b/i.test(common.landmark) ? common.landmark : "Near " + common.landmark);
+    }
     const cityPin = [common.city, common.pincode].filter(Boolean).join(" - ");
     if (cityPin) parts.push(cityPin);
     if (common.instructions) parts.push("Note: " + common.instructions);
@@ -292,11 +311,16 @@
         confirmWrap.hidden = true;
         delBtn.hidden = false;
       });
-      yesBtn.addEventListener("click", function (e) {
+      yesBtn.addEventListener("click", async function (e) {
         e.stopPropagation();
         yesBtn.disabled = true;
         yesBtn.textContent = "Deleting...";
-        onDelete(addr);
+        try {
+          await onDelete(addr);
+        } catch {
+          yesBtn.disabled = false;
+          yesBtn.textContent = "Confirm";
+        }
       });
 
       actions.appendChild(editBtn);
@@ -625,11 +649,19 @@
     searchInput.oninput = function () {
       const q = searchInput.value.trim();
       clearTimeout(editorState.searchTimer);
+      if (editorState.searchAbort) {
+        try { editorState.searchAbort.abort(); } catch {}
+        editorState.searchAbort = null;
+      }
       if (q.length < 2) {
         suggestionsEl.hidden = true;
         return;
       }
+      const reqId = (editorState.searchSeq || 0) + 1;
+      editorState.searchSeq = reqId;
       editorState.searchTimer = setTimeout(async function () {
+        const controller = new AbortController();
+        editorState.searchAbort = controller;
         suggestionsEl.innerHTML = "";
         const msg = document.createElement("p");
         msg.className = "loc-dropdown__msg";
@@ -637,7 +669,11 @@
         suggestionsEl.appendChild(msg);
         suggestionsEl.hidden = false;
         try {
-          const r = await apiFetchJson("/api/location/autocomplete?text=" + encodeURIComponent(q));
+          const r = await apiFetchJson(
+            "/api/location/autocomplete?text=" + encodeURIComponent(q),
+            controller.signal
+          );
+          if (editorState.searchSeq !== reqId) return;
           suggestionsEl.innerHTML = "";
           const items = (r.ok && r.data && Array.isArray(r.data.suggestions)) ? r.data.suggestions : [];
           if (!items.length) {
@@ -657,7 +693,7 @@
             top.className = "loc-option__top";
             const t = document.createElement("span");
             t.className = "loc-option__title";
-            t.textContent = item.area || item.city || item.label;
+            t.textContent = item.title || item.area || item.city || item.label;
             const b = document.createElement("span");
             b.className = "loc-option__badge " + (item.inLucknow ? "loc-option__badge--in" : "loc-option__badge--out");
             b.textContent = item.inLucknow ? "Lucknow area" : "Outside Lucknow";
@@ -670,18 +706,20 @@
             opt.appendChild(sub);
             opt.addEventListener("mousedown", function (ev) {
               ev.preventDefault();
-              searchInput.value = item.area || item.label;
+              searchInput.value = item.title || item.area || item.label;
               suggestionsEl.hidden = true;
               applyGeoResult(item);
             });
             suggestionsEl.appendChild(opt);
           });
-        } catch {
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          if (editorState.searchSeq !== reqId) return;
           suggestionsEl.innerHTML = "";
-          const err = document.createElement("p");
-          err.className = "loc-dropdown__msg loc-dropdown__msg--error";
-          err.textContent = "Search unavailable — enter address manually.";
-          suggestionsEl.appendChild(err);
+          const errMsg = document.createElement("p");
+          errMsg.className = "loc-dropdown__msg loc-dropdown__msg--error";
+          errMsg.textContent = "Search unavailable — enter address manually.";
+          suggestionsEl.appendChild(errMsg);
         }
       }, 350);
     };
@@ -776,6 +814,15 @@
       if (!valid) return;
 
       const formatted = formatStructuredAddress(editorState.label, cleanDetails, common);
+      const cityLower = common.city.toLowerCase();
+      const cityOrPinLucknow = /\blucknow\b/.test(cityLower) || /^226\d{3}$/.test(common.pincode);
+      let resolvedInLucknow = editorState.inLucknow;
+      if (!cityOrPinLucknow && cityLower) {
+        resolvedInLucknow = false;
+      } else if (resolvedInLucknow === null && cityOrPinLucknow) {
+        resolvedInLucknow = true;
+      }
+
       const payload = {
         id: editorState.editingId || undefined,
         label: editorState.label,
@@ -790,7 +837,7 @@
         address: formatted,
         lat: editorState.lat,
         lon: editorState.lon,
-        inLucknow: editorState.inLucknow
+        inLucknow: resolvedInLucknow
       };
 
       saveBtn.disabled = true;
@@ -900,21 +947,30 @@
     document.body.style.overflow = "hidden";
     body.textContent = "Loading saved addresses...";
 
-    async function refresh(selectedId) {
+    let currentSelectedId = opts.selectedId || null;
+
+    async function refresh(selectedId, statusMessage) {
+      if (selectedId !== undefined) currentSelectedId = selectedId;
       try {
         const list = await global.MomsMagicOrdersAPI.listAddresses();
         onChange(list);
+        if (currentSelectedId && !list.some(function (a) { return a.id === currentSelectedId; })) {
+          currentSelectedId = list.length > 0 ? list[0].id : null;
+        }
         renderSavedAddressesPanel(body, {
           addresses: list,
-          selectedId: selectedId || opts.selectedId || null,
+          selectedId: currentSelectedId,
           onSelect: function (addr) {
+            currentSelectedId = addr.id;
             onSelect(addr);
             close();
           },
           onAdd: function () {
             openEditor({
               onSaved: function (saved) {
-                refresh(saved.id);
+                currentSelectedId = saved.id;
+                onSelect(saved);
+                close();
               }
             });
           },
@@ -922,21 +978,39 @@
             openEditor({
               address: addr,
               onSaved: function (saved) {
-                refresh(saved.id);
+                currentSelectedId = saved.id;
+                onSelect(saved);
+                close();
               }
             });
           },
           onDelete: async function (addr) {
-            await global.MomsMagicOrdersAPI.deleteAddress(addr.id);
-            refresh(null);
+            try {
+              await global.MomsMagicOrdersAPI.deleteAddress(addr.id);
+              const nextId = currentSelectedId === addr.id ? null : currentSelectedId;
+              await refresh(nextId);
+            } catch (err) {
+              const errEl = document.createElement("p");
+              errEl.className = "mm-form-error";
+              errEl.setAttribute("role", "alert");
+              errEl.textContent = (err && err.message) || "Could not delete address. Please try again.";
+              body.insertBefore(errEl, body.firstChild);
+              throw err;
+            }
           }
         });
+        if (statusMessage) {
+          const note = document.createElement("p");
+          note.className = "mm-form-error";
+          note.textContent = statusMessage;
+          body.insertBefore(note, body.firstChild);
+        }
       } catch {
         body.textContent = "Could not load saved addresses right now.";
       }
     }
 
-    refresh(opts.selectedId || null);
+    refresh(currentSelectedId);
   }
 
   document.addEventListener("keydown", function (e) {

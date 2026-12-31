@@ -313,7 +313,7 @@
 
         const title = document.createElement("span");
         title.className = "loc-option__title";
-        title.textContent = item.area || item.city || item.label;
+        title.textContent = item.title || item.area || item.city || item.label;
 
         const badge = document.createElement("span");
         badge.className =

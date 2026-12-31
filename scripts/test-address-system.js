@@ -224,10 +224,10 @@ async function main() {
       /* Desktop: open Map Address Editor */
       await cdp.eval(`window.MomsMagicAddressManager.openEditor({ onSaved: function(s){ window.__lastSaved = s; } });`);
       await waitFor(cdp, '!document.getElementById("mm-map-backdrop").hidden');
-      const modalVisible = await cdp.eval(`!document.getElementById("mm-map-backdrop").hidden && document.querySelectorAll(".mm-cat-pill").length === 4`);
-      check("Desktop Map Address Editor opens with 4 category pills", modalVisible);
+      const modalVisible = await cdp.eval(`!document.getElementById("mm-map-backdrop").hidden && document.querySelectorAll(".mm-cat-pill").length === 5`);
+      check("Desktop Map Address Editor opens with 5 category pills (incl. Work)", modalVisible);
 
-      /* Check dynamic structured fields for Home, Hostel, PG, Other */
+      /* Check dynamic structured fields for Home, Hostel, PG, Work, Other */
       await cdp.eval(`document.querySelectorAll(".mm-cat-pill")[1].click()`); // Hostel
       const hostelHasCollege = await cdp.eval(`Boolean(document.getElementById("mm-dyn-hostelName") && document.getElementById("mm-dyn-college") && document.getElementById("mm-dyn-roomNo"))`);
       check("Hostel category renders Hostel Name, College, and Room fields", hostelHasCollege);
@@ -236,9 +236,13 @@ async function main() {
       const pgHasFields = await cdp.eval(`Boolean(document.getElementById("mm-dyn-pgName") && document.getElementById("mm-dyn-roomNo"))`);
       check("PG category renders PG Name and Room fields", pgHasFields);
 
-      await cdp.eval(`document.querySelectorAll(".mm-cat-pill")[3].click()`); // Other
-      const otherHasFields = await cdp.eval(`Boolean(document.getElementById("mm-dyn-buildingName") && document.getElementById("mm-dyn-addressDetails"))`);
-      check("Other category renders Building and Address Details fields", otherHasFields);
+      await cdp.eval(`document.querySelectorAll(".mm-cat-pill")[3].click()`); // Work
+      const workHasFields = await cdp.eval(`Boolean(document.getElementById("mm-dyn-officeNo") && document.getElementById("mm-dyn-buildingName") && document.getElementById("mm-dyn-floor"))`);
+      check("Work category renders Office/Room, Building, and Floor fields", workHasFields);
+
+      await cdp.eval(`document.querySelectorAll(".mm-cat-pill")[4].click()`); // Other
+      const otherHasFields = await cdp.eval(`Boolean(document.getElementById("mm-dyn-buildingName") && document.getElementById("mm-dyn-floor") && document.getElementById("mm-dyn-addressDetails"))`);
+      check("Other category renders Building, Floor, and Address Details fields", otherHasFields);
 
       /* Validation blocks empty submit */
       await cdp.eval(`document.getElementById("mm-map-save-btn").click()`);
