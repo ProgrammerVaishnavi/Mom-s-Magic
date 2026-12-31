@@ -217,7 +217,7 @@
             <div class="adm-kpi"><span class="adm-kpi__label">Confirmed Orders</span><strong class="adm-kpi__val" id="kpi-confirmed">0</strong><span class="adm-kpi__sub"><span class="adm-dot adm-dot--terra"></span>Ready for kitchen</span></div>
             <div class="adm-kpi"><span class="adm-kpi__label">Preparing Orders</span><strong class="adm-kpi__val" id="kpi-preparing">0</strong><span class="adm-kpi__sub"><span class="adm-dot adm-dot--blue"></span>In progress</span></div>
             <div class="adm-kpi"><span class="adm-kpi__label">Delivered Orders</span><strong class="adm-kpi__val" id="kpi-delivered">0</strong><span class="adm-kpi__sub" id="kpi-cancelled-sub"><span class="adm-dot adm-dot--sage"></span>Cancelled: 0</span></div>
-            <div class="adm-kpi adm-kpi--accent"><span class="adm-kpi__label">Collected COD (Today)</span><strong class="adm-kpi__val" id="kpi-revenue">₹0</strong><span class="adm-kpi__sub" id="kpi-revenue-sub">Pending: ₹0</span></div>
+            <div class="adm-kpi adm-kpi--accent"><span class="adm-kpi__label">Real Revenue (Today)</span><strong class="adm-kpi__val" id="kpi-revenue">₹0</strong><span class="adm-kpi__sub" id="kpi-revenue-sub">Pending: ₹0</span></div>
             <div class="adm-kpi"><span class="adm-kpi__label">Active Tiffin Plans</span><strong class="adm-kpi__val" id="kpi-active-tiffin">0</strong><span class="adm-kpi__sub"><span class="adm-dot adm-dot--sage"></span>Active &amp; pending</span></div>
           </div>
 
@@ -302,9 +302,11 @@
               </select>
               <select id="order-payment-filter" class="adm-select adm-w-auto" aria-label="Filter orders by payment status">
                 <option value="all">All payments</option>
-                <option value="pending">Payment Pending (COD)</option>
-                <option value="paid">Paid</option>
-                <option value="refunded">Refunded</option>
+                <option value="awaiting_verification">Awaiting Verification</option>
+                <option value="pending">Pending</option>
+                <option value="paid">Verified Paid</option>
+                <option value="rejected">Rejected</option>
+                <option value="refunded">Refund Confirmed</option>
               </select>
             </div>
             <button type="button" class="adm-btn adm-btn--outline adm-btn--sm" id="toggle-cancelled-btn" aria-expanded="false">Show Cancelled (0)</button>
@@ -450,7 +452,7 @@
               <p class="adm-card__sub" style="margin-top:0.25rem;">Brand: <strong>Mom's Magic</strong> &mdash; Homemade meals &amp; Daily Tiffin.</p>
               <dl class="adm-dl">
                 <div><dt>Service City</dt><dd id="set-city">Lucknow</dd></div>
-                <div><dt>Payment Mode (v1)</dt><dd>Cash on Delivery</dd></div>
+                <div><dt>Payment Mode</dt><dd id="set-payment-mode">COD + Manual UPI (Demo Mode)</dd></div>
                 <div><dt>Operating Hours</dt><dd>Configured in kitchen operations (no settings table yet)</dd></div>
               </dl>
             </article>
@@ -510,9 +512,13 @@
       <h2 class="adm-drawer__title" id="confirm-title">Confirm Action</h2>
       <p class="adm-card__sub" id="confirm-msg" style="margin-top:0.4rem;"></p>
       <div id="confirm-reason-wrap" hidden style="margin-top:0.85rem;">
-        <label class="adm-label" for="confirm-reason-input">Cancellation / Rejection Reason</label>
+        <label class="adm-label" for="confirm-reason-input" id="confirm-reason-label">Cancellation / Rejection Reason</label>
         <textarea id="confirm-reason-input" class="adm-textarea" placeholder="e.g. Out of ingredients today, kitchen closed..."></textarea>
       </div>
+      <label id="confirm-refund-wrap" hidden style="display:flex;align-items:flex-start;gap:0.45rem;margin-top:0.75rem;font-size:0.82rem;color:#5c3d2e;cursor:pointer;">
+        <input type="checkbox" id="confirm-refund-chk" style="margin-top:0.15rem;" />
+        <span>I confirm the actual refund has been completed to the customer.</span>
+      </label>
       <div class="adm-btn-row adm-btn-row--end" style="margin-top:1.15rem;">
         <button type="button" class="adm-btn adm-btn--outline adm-btn--sm" id="confirm-cancel-btn">Cancel</button>
         <button type="button" class="adm-btn adm-btn--danger-solid adm-btn--sm" id="confirm-ok-btn">Confirm</button>
@@ -530,10 +536,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/auth.js"></script>
   <script src="assets/data/delivery.js"></script>
+  <script src="assets/data/payment-config.js?v=20261231f"></script>
   <script src="assets/data/images.js"></script>
   <script src="assets/js/menu-api.js"></script>
-  <script src="assets/js/orders-api.js"></script>
-  <script src="assets/js/tiffin-api.js"></script>
-  <script src="assets/js/admin.js?v=6"></script>
+  <script src="assets/js/orders-api.js?v=20261231f"></script>
+  <script src="assets/js/tiffin-api.js?v=20261231f"></script>
+  <script src="assets/js/admin.js?v=20261231f"></script>
 </body>
 </html>

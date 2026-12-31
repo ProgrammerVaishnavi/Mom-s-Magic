@@ -909,3 +909,344 @@ body.mm-scroll-locked {
     gap: 0.35rem;
   }
 }
+
+/* ==========================================================================
+   Payment Method Selector, Demo UPI Panel, Order Confirmation & Tracking
+   ========================================================================== */
+.mm-demo-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  background-color: #fff0e2;
+  border: 1px solid rgba(181, 87, 58, 0.35);
+  color: #9f3c16;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mm-pay-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.mm-pay-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--order-border, rgba(92, 61, 46, 0.16));
+  background-color: var(--order-cream, #fbf6ee);
+  color: #281710;
+  font-family: var(--font-sans, "Plus Jakarta Sans", sans-serif);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.mm-pay-opt:hover {
+  border-color: rgba(181, 87, 58, 0.48);
+}
+
+.mm-pay-opt.is-selected {
+  border-color: var(--order-terracotta, #b5573a);
+  background-color: #fff6f1;
+  box-shadow: 0 4px 12px rgba(181, 87, 58, 0.12);
+}
+
+.mm-pay-opt__title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #281710;
+}
+
+.mm-pay-opt__sub {
+  font-size: 0.7rem;
+  color: var(--order-text-muted, #765a4b);
+  line-height: 1.25;
+}
+
+.mm-upi-panel {
+  margin-top: 0.55rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  border: 1px solid rgba(181, 87, 58, 0.25);
+  background-color: #fffaf5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.mm-upi-banner {
+  margin: 0;
+  padding: 0.45rem 0.62rem;
+  border-radius: 8px;
+  background-color: #f3e9da;
+  color: #5c3d2e;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.mm-upi-banner--demo {
+  background-color: #fff0e2;
+  border: 1px solid rgba(159, 60, 22, 0.28);
+  color: #9f3c16;
+}
+
+.mm-upi-qr-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.mm-demo-qr,
+.mm-upi-qr-img {
+  width: 112px;
+  height: 112px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.mm-upi-meta {
+  flex: 1 1 10rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mm-upi-id-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.mm-upi-id-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--order-text-muted, #765a4b);
+}
+
+.mm-upi-id-code {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #281710;
+  background-color: #f3e9da;
+  padding: 0.14rem 0.42rem;
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.mm-upi-copy-btn,
+.mm-upi-gen-btn {
+  padding: 0.28rem 0.58rem;
+  border-radius: 8px;
+  border: 1px solid rgba(181, 87, 58, 0.42);
+  background-color: #fffdf9;
+  color: #9f3c16;
+  font-family: var(--font-sans, "Plus Jakarta Sans", sans-serif);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.mm-upi-copy-btn:hover,
+.mm-upi-gen-btn:hover {
+  background-color: #f3e9da;
+}
+
+.mm-upi-note,
+.mm-upi-ref-hint {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--order-text-muted, #765a4b);
+}
+
+.mm-upi-ref-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.mm-upi-ref-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.mm-upi-ref-input {
+  flex: 1 1 9rem;
+  min-width: 0;
+  padding: 0.52rem 0.68rem !important;
+  font-size: 0.82rem !important;
+}
+
+.order-confirmation__code {
+  margin: 0.25rem 0 0.35rem;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #9f3c16;
+  letter-spacing: 0.02em;
+}
+
+.order-confirmation__meta {
+  width: 100%;
+  margin: 0.6rem 0;
+  padding: 0.65rem 0.82rem;
+  border-radius: 12px;
+  border: 1px solid rgba(92, 61, 46, 0.14);
+  background-color: #fbf6ee;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  text-align: left;
+}
+
+.order-confirmation__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: #765a4b;
+}
+
+.order-confirmation__row strong {
+  color: #281710;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* My Orders 5-Step Progress Tracker & Payment Badges */
+.mm-track-steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.25rem;
+  margin: 0.65rem 0 0.5rem;
+}
+
+.mm-track-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.24rem;
+  text-align: center;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: #9c8678;
+}
+
+.mm-track-step__dot {
+  width: 0.72rem;
+  height: 0.72rem;
+  border-radius: 999px;
+  background-color: #e6d8c8;
+  border: 2px solid #e6d8c8;
+}
+
+.mm-track-step.is-done {
+  color: #2d7a46;
+}
+
+.mm-track-step.is-done .mm-track-step__dot {
+  background-color: #2d7a46;
+  border-color: #2d7a46;
+}
+
+.mm-track-step.is-current {
+  color: #9f3c16;
+  font-weight: 800;
+}
+
+.mm-track-step.is-current .mm-track-step__dot {
+  background-color: #fffdf9;
+  border-color: #9f3c16;
+  box-shadow: 0 0 0 3px rgba(159, 60, 22, 0.18);
+}
+
+.mm-track-cancelled {
+  margin: 0.5rem 0;
+  padding: 0.45rem 0.68rem;
+  border-radius: 9px;
+  background-color: #fbe8e6;
+  color: #962c24;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.mm-pay-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.mm-pay-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background-color: #f3e9da;
+  color: #5c3d2e;
+}
+
+.mm-pay-badge--paid {
+  background-color: #e4f3e8;
+  color: #266a3c;
+}
+
+.mm-pay-badge--await {
+  background-color: #fff0e2;
+  color: #9f3c16;
+}
+
+.mm-pay-badge--danger {
+  background-color: #fbe8e6;
+  color: #a6342a;
+}
+
+.mm-utr-submit-box {
+  margin-top: 0.55rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 10px;
+  background-color: #fffaf5;
+  border: 1px solid rgba(181, 87, 58, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.mm-utr-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.mm-utr-submit-row input {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+@media (max-width: 399px) {
+  .mm-pay-options {
+    grid-template-columns: 1fr;
+  }
+
+  .mm-track-step {
+    font-size: 0.6rem;
+  }
+}

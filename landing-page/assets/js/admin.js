@@ -146,11 +146,24 @@
   }
   function statusBadgeClass(s) {
     if (["delivered", "active", "available", "published", "paid", "approved"].includes(s)) return "adm-badge--sage";
-    if (["pending", "draft", "requested"].includes(s)) return "adm-badge--amber";
+    if (["pending", "draft", "requested", "awaiting_verification"].includes(s)) return "adm-badge--amber";
     if (["preparing", "out_for_delivery", "paused"].includes(s)) return "adm-badge--blue";
     if (["confirmed"].includes(s)) return "adm-badge--soft";
     if (["cancelled", "soldout", "rejected", "unavailable"].includes(s)) return "adm-badge--danger";
     return "";
+  }
+  function payMethodShort(rec) {
+    if (String(rec.payment_method || "cod").toLowerCase() === "upi") {
+      return rec.is_demo_payment ? "DEMO UPI" : "UPI";
+    }
+    return "COD";
+  }
+  function payStatusShort(s) {
+    if (s === "awaiting_verification") return "awaiting verify";
+    if (s === "refunded") return "refunded";
+    if (s === "rejected") return "rejected";
+    if (s === "paid") return "verified paid";
+    return s || "pending";
   }
   function matchesQ(parts) {
     const q = searchQuery.trim().toLowerCase();
@@ -169,7 +182,14 @@
     $("confirm-msg").textContent = opts.message;
     $("confirm-ok-btn").textContent = opts.okLabel || "Confirm";
     $("confirm-reason-wrap").hidden = !opts.askReason;
+    if ($("confirm-reason-label")) {
+      $("confirm-reason-label").textContent = opts.reasonLabel || "Cancellation / Rejection Reason";
+    }
     $("confirm-reason-input").value = "";
+    if ($("confirm-refund-wrap")) {
+      $("confirm-refund-wrap").hidden = !opts.askRefundConfirm;
+      if ($("confirm-refund-chk")) $("confirm-refund-chk").checked = false;
+    }
     confirmFn = opts.onConfirm;
     $("confirm-backdrop").hidden = false;
     if (opts.askReason) $("confirm-reason-input").focus();
@@ -403,14 +423,21 @@
     const preparing = allOrders.filter(function (o) { return o.order_status === "preparing"; });
     const delivered = allOrders.filter(function (o) { return o.order_status === "delivered"; });
     const cancelled = allOrders.filter(function (o) { return o.order_status === "cancelled"; });
-    // Show ONLY actually collected COD (`payment_status === 'paid'`) as collected revenue — never unpaid orders
-    const todayCollectedOrderCOD = todayOrders
-      .filter(function (o) { return o.payment_status === "paid" && o.order_status !== "cancelled"; })
+    // Show ONLY verified, NON-DEMO collected payments as actual revenue!
+    const todayCollectedOrderReal = todayOrders
+      .filter(function (o) { return o.payment_status === "paid" && !o.is_demo_payment && o.order_status !== "cancelled"; })
       .reduce(function (s, o) { return s + (Number(o.total_amount) || 0); }, 0);
-    const todayPendingOrderCOD = todayOrders
-      .filter(function (o) { return o.payment_status !== "paid" && o.order_status !== "cancelled"; })
+    const todayDemoOrderPaid = todayOrders
+      .filter(function (o) { return o.payment_status === "paid" && Boolean(o.is_demo_payment) && o.order_status !== "cancelled"; })
       .reduce(function (s, o) { return s + (Number(o.total_amount) || 0); }, 0);
-    const tiffinCollectedTotal = allPlans.reduce(function (s, p) { return s + (Number(p.amount_collected) || 0); }, 0);
+    const todayPendingOrderAmt = todayOrders
+      .filter(function (o) { return (o.payment_status === "pending" || o.payment_status === "awaiting_verification") && !o.is_demo_payment && o.order_status !== "cancelled"; })
+      .reduce(function (s, o) { return s + (Number(o.total_amount) || 0); }, 0);
+    const awaitingVerifyOrders = allOrders.filter(function (o) { return o.payment_status === "awaiting_verification" && o.order_status !== "cancelled"; });
+    const awaitingVerifyPlans = allPlans.filter(function (p) { return p.payment_status === "awaiting_verification" && p.status !== "cancelled"; });
+    const tiffinCollectedTotal = allPlans
+      .filter(function (p) { return !p.is_demo_payment; })
+      .reduce(function (s, p) { return s + (Number(p.amount_collected) || 0); }, 0);
     const activeTiffin = allPlans.filter(function (p) { return p.status === "active" || p.status === "pending"; });
     const pendingPauses = allPlans.filter(function (p) { return p.pause_status === "requested"; });
     const todaySlots = allMenuRows.filter(function (r) { return r.menu_date === today && r.active && (!r.status || r.status === "published"); });
@@ -421,29 +448,42 @@
     $("kpi-preparing").textContent = String(preparing.length);
     $("kpi-delivered").textContent = String(delivered.length);
     if ($("kpi-cancelled-sub")) $("kpi-cancelled-sub").textContent = "Cancelled: " + cancelled.length;
-    $("kpi-revenue").textContent = formatINR(todayCollectedOrderCOD);
+    $("kpi-revenue").textContent = formatINR(todayCollectedOrderReal);
     if ($("kpi-revenue-sub")) {
       $("kpi-revenue-sub").textContent =
-        "Pending: " + formatINR(todayPendingOrderCOD) +
+        "Pending: " + formatINR(todayPendingOrderAmt) +
+        (todayDemoOrderPaid > 0 ? " · Demo excluded: " + formatINR(todayDemoOrderPaid) : "") +
         (tiffinCollectedTotal > 0 ? " · Tiffin collected: " + formatINR(tiffinCollectedTotal) : "");
     }
     $("kpi-active-tiffin").textContent = String(activeTiffin.length);
 
-    $("nav-badge-orders").textContent = String(pending.length);
-    $("nav-badge-tiffin").textContent = String(pendingPauses.length);
+    $("nav-badge-orders").textContent = String(pending.length + awaitingVerifyOrders.length);
+    $("nav-badge-tiffin").textContent = String(pendingPauses.length + awaitingVerifyPlans.length);
     $("nav-badge-menu").textContent = String(allDishes.length);
     $("nav-badge-today").textContent = todaySlots.length + "/6";
     $("pause-count-badge").textContent = String(pendingPauses.length);
 
     // Notifications popover
-    const totalAlerts = pending.length + pendingPauses.length;
+    const totalAlerts = pending.length + pendingPauses.length + awaitingVerifyOrders.length + awaitingVerifyPlans.length;
     $("notif-dot").hidden = totalAlerts === 0;
     $("notif-count-label").textContent = totalAlerts + " alert" + (totalAlerts === 1 ? "" : "s");
     const notifList = $("notif-list");
     notifList.innerHTML = "";
     if (totalAlerts === 0) {
-      notifList.appendChild(el("p", "adm-card__sub", "All caught up! No pending orders or pause requests."));
+      notifList.appendChild(el("p", "adm-card__sub", "All caught up! No pending orders, payments, or pause requests."));
     } else {
+      awaitingVerifyOrders.slice(0, 6).forEach(function (o) {
+        const b = el("button", "adm-popover__item", "Verify " + payMethodShort(o) + " · " + o.order_code + " (" + (o.upi_reference || "no ref") + ")");
+        b.type = "button";
+        b.addEventListener("click", function () { $("notif-popover").hidden = true; switchTab("orders"); openOrderDrawer(o); });
+        notifList.appendChild(b);
+      });
+      awaitingVerifyPlans.slice(0, 6).forEach(function (p) {
+        const b = el("button", "adm-popover__item", "Verify " + payMethodShort(p) + " · " + p.plan_code + " (" + (p.upi_reference || "no ref") + ")");
+        b.type = "button";
+        b.addEventListener("click", function () { $("notif-popover").hidden = true; switchTab("tiffin"); openTiffinDrawer(p); });
+        notifList.appendChild(b);
+      });
       pending.slice(0, 6).forEach(function (o) {
         const b = el("button", "adm-popover__item", "New Order " + o.order_code + " · " + formatINR(o.total_amount));
         b.type = "button";
@@ -458,14 +498,14 @@
       });
     }
 
-    // 7-day charts (real DB values: collected paid COD ONLY)
+    // 7-day charts (real DB values: verified NON-DEMO paid orders ONLY)
     const days = [];
     for (let i = 6; i >= 0; i--) days.push(addDaysISO(today, -i));
     const ordPts = days.map(function (d) {
       return { label: fmtShortDay(d).split(" ")[0], value: allOrders.filter(function (o) { return isoDateIST(o.created_at) === d; }).length };
     });
     const revPts = days.map(function (d) {
-      return { label: fmtShortDay(d).split(" ")[0], value: allOrders.filter(function (o) { return isoDateIST(o.created_at) === d && o.payment_status === "paid" && o.order_status !== "cancelled"; }).reduce(function (s, o) { return s + (Number(o.total_amount) || 0); }, 0) };
+      return { label: fmtShortDay(d).split(" ")[0], value: allOrders.filter(function (o) { return isoDateIST(o.created_at) === d && o.payment_status === "paid" && !o.is_demo_payment && o.order_status !== "cancelled"; }).reduce(function (s, o) { return s + (Number(o.total_amount) || 0); }, 0) };
     });
     $("chart-orders-total").textContent = ordPts.reduce(function (s, p) { return s + p.value; }, 0) + " total";
     $("chart-revenue-total").textContent = formatINR(revPts.reduce(function (s, p) { return s + p.value; }, 0));
@@ -612,7 +652,7 @@
     card.appendChild(el("div", "adm-card__sub", (o.delivery_address || "").slice(0, 60)));
     const foot = el("div", "adm-ocard__foot");
     foot.appendChild(el("span", "adm-ocard__price", formatINR(o.total_amount)));
-    foot.appendChild(el("span", "adm-badge " + statusBadgeClass(o.payment_status), "COD · " + (o.payment_status || "pending")));
+    foot.appendChild(el("span", "adm-badge " + statusBadgeClass(o.payment_status), payMethodShort(o) + " · " + payStatusShort(o.payment_status)));
     card.appendChild(foot);
     card.addEventListener("click", function () { openOrderDrawer(o); });
     return card;
@@ -714,17 +754,100 @@
     }
     actBox.appendChild(btns);
 
-    const payLbl = el("label", "adm-label", "Payment Status (COD)");
-    payLbl.style.marginTop = "0.9rem";
-    const paySel = el("select", "adm-select");
-    ["pending", "paid", "refunded"].forEach(function (v) {
-      const opt = new Option(v.toUpperCase(), v);
-      if (o.payment_status === v) opt.selected = true;
-      paySel.appendChild(opt);
-    });
-    paySel.addEventListener("change", function () { saveOrderUpdate(o, { payment_status: paySel.value }); });
-    actBox.appendChild(payLbl); actBox.appendChild(paySel);
+    const payBox = el("div", "adm-card");
+    payBox.appendChild(el("p", "adm-label", "Payment Verification (" + payMethodShort(o) + ")"));
+    payBox.appendChild(el("span", "adm-badge " + statusBadgeClass(o.payment_status), payMethodShort(o) + " · " + payStatusShort(o.payment_status)));
+    if (o.is_demo_payment) {
+      payBox.appendChild(el("p", "adm-card__sub", "DEMO PAYMENT — Excluded from real revenue totals. No real money transferred."));
+    }
+    if (o.upi_reference) {
+      payBox.appendChild(el("p", "adm-card__sub", "UPI Reference: " + o.upi_reference));
+    }
+    if (o.payment_verified_at) {
+      payBox.appendChild(el("p", "adm-card__sub", "Last verified: " + fmtDateTimeIST(o.payment_verified_at)));
+    }
+    if (o.payment_verification_note) {
+      payBox.appendChild(el("p", "adm-card__sub", "Note: " + o.payment_verification_note));
+    }
+
+    const payBtns = el("div", "adm-btn-row");
+    payBtns.style.marginTop = "0.7rem";
+    const runVerifyOrder = async function (nextStatus, note, refundConfirmed) {
+      const { data, error } = await client.rpc("verify_order_payment", {
+        p_order_id: o.id,
+        p_status: nextStatus,
+        p_note: note || null,
+        p_refund_confirmed: Boolean(refundConfirmed)
+      });
+      if (error) {
+        const msg = /PGRST202|could not find the function/i.test(error.message || "")
+          ? "Apply migration 012 to enable payment verification RPCs."
+          : (error.message || "Payment update failed.");
+        showToast(msg, true);
+        return false;
+      }
+      Object.assign(o, data);
+      renderOverviewAndNotifs();
+      renderOrdersKanban();
+      openOrderDrawer(o);
+      showToast((o.order_code || "Order") + " payment marked " + payStatusShort(nextStatus));
+      return true;
+    };
+
+    if (o.order_status !== "cancelled" && ["pending", "awaiting_verification", "rejected"].includes(o.payment_status)) {
+      const verBtn = el("button", "adm-btn adm-btn--sage adm-btn--sm", o.is_demo_payment ? "Verify Demo Paid" : "Verify Paid");
+      verBtn.type = "button";
+      verBtn.addEventListener("click", function () { runVerifyOrder("paid", o.is_demo_payment ? "Verified demo payment" : "Verified by admin", false); });
+      payBtns.appendChild(verBtn);
+    }
+    if (o.payment_method === "upi" && ["pending", "awaiting_verification"].includes(o.payment_status)) {
+      const rejPayBtn = el("button", "adm-btn adm-btn--outline adm-btn--sm adm-btn--danger", "Reject Payment");
+      rejPayBtn.type = "button";
+      rejPayBtn.addEventListener("click", function () {
+        openConfirm({
+          title: "Reject payment for " + (o.order_code || "order") + "?",
+          message: "Customer will see your note and can resubmit a corrected UPI reference.",
+          okLabel: "Reject Payment",
+          askReason: true,
+          reasonLabel: "Rejection Reason (required)",
+          onConfirm: async function () {
+            const note = $("confirm-reason-input").value.trim();
+            if (note.length < 3) { showToast("Please enter a brief rejection reason.", true); return; }
+            closeConfirm();
+            await runVerifyOrder("rejected", note, false);
+          }
+        });
+      });
+      payBtns.appendChild(rejPayBtn);
+    }
+    if (o.payment_status === "paid") {
+      const refBtn = el("button", "adm-btn adm-btn--outline adm-btn--sm adm-btn--danger", "Mark Refunded");
+      refBtn.type = "button";
+      refBtn.addEventListener("click", function () {
+        openConfirm({
+          title: "Confirm Refund for " + (o.order_code || "order") + "?",
+          message: "Only mark as refunded after an actual refund has been sent.",
+          okLabel: "Confirm Refund",
+          askReason: true,
+          reasonLabel: "Refund Reference / Note (required)",
+          askRefundConfirm: true,
+          onConfirm: async function () {
+            const note = $("confirm-reason-input").value.trim();
+            const confirmed = Boolean($("confirm-refund-chk") && $("confirm-refund-chk").checked);
+            if (!confirmed || note.length < 3) {
+              showToast("Check the confirmation box and enter the refund reference/note.", true);
+              return;
+            }
+            closeConfirm();
+            await runVerifyOrder("refunded", note, true);
+          }
+        });
+      });
+      payBtns.appendChild(refBtn);
+    }
+    payBox.appendChild(payBtns);
     body.appendChild(actBox);
+    body.appendChild(payBox);
 
     $("drawer-backdrop").hidden = false;
     $("detail-drawer").hidden = false;
@@ -756,7 +879,7 @@
         const c2 = el("td"); c2.appendChild(el("strong", "", p.plan_type || "")); c2.appendChild(el("div", "adm-card__sub", slots));
         const c3 = el("td"); c3.appendChild(el("div", "", fmtDate(p.start_date))); c3.appendChild(el("div", "adm-card__sub", days + " (" + p.scheduled_days + "d)"));
         const c4 = el("td"); c4.appendChild(el("div", "", p.delivery_time || "TBC")); c4.appendChild(el("div", "adm-card__sub", (p.delivery_address || "").slice(0, 40)));
-        const c5 = el("td"); c5.appendChild(el("strong", "", formatINR(p.total_price))); c5.appendChild(el("div", "adm-card__sub", "COD · " + p.payment_status));
+        const c5 = el("td"); c5.appendChild(el("strong", "", formatINR(p.total_price))); c5.appendChild(el("div", "adm-card__sub", payMethodShort(p) + " · " + payStatusShort(p.payment_status)));
         const c6 = el("td"); c6.appendChild(el("span", "adm-badge " + statusBadgeClass(p.status), p.status));
         tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tr.appendChild(c4); tr.appendChild(c5); tr.appendChild(c6);
         tr.addEventListener("click", function () { openTiffinDrawer(p); });
@@ -856,7 +979,88 @@
       ul.appendChild(el("li", "", (s.title || s.slot) + " (" + s.roti_count + " " + s.roti_type + ", " + s.spice_level + (s.salad ? ", salad" : "") + (s.achar_id && s.achar_id !== "none" ? ", " + s.achar_id + " achar" : "") + ") — " + formatINR(s.slot_total)));
     });
     meals.appendChild(ul);
-    meals.appendChild(el("p", "adm-card__sub", "Agreed per day: " + formatINR(p.per_day_price) + " · Plan total: " + formatINR(p.total_price) + " (COD · " + p.payment_status + ")"));
+    meals.appendChild(el("p", "adm-card__sub", "Agreed per day: " + formatINR(p.per_day_price) + " · Plan total: " + formatINR(p.total_price) + " (" + payMethodShort(p) + " · " + payStatusShort(p.payment_status) + ")"));
+    if (p.upi_reference) {
+      meals.appendChild(el("p", "adm-card__sub", "UPI Reference: " + p.upi_reference));
+    }
+    if (p.is_demo_payment) {
+      meals.appendChild(el("p", "adm-card__sub", "DEMO PAYMENT — Excluded from real revenue totals."));
+    }
+    if (p.payment_verification_note) {
+      meals.appendChild(el("p", "adm-card__sub", "Verification note: " + p.payment_verification_note));
+    }
+    const tPayBtns = el("div", "adm-btn-row");
+    tPayBtns.style.marginTop = "0.6rem";
+    const runVerifyTiffin = async function (nextStatus, note, refundConfirmed) {
+      const { data, error } = await client.rpc("verify_tiffin_payment", {
+        p_subscription_id: p.id,
+        p_status: nextStatus,
+        p_note: note || null,
+        p_refund_confirmed: Boolean(refundConfirmed)
+      });
+      if (error) {
+        const msg = /PGRST202|could not find the function/i.test(error.message || "")
+          ? "Apply migration 012 to enable payment verification RPCs."
+          : (error.message || "Payment update failed.");
+        showToast(msg, true);
+        return false;
+      }
+      Object.assign(p, data);
+      renderOverviewAndNotifs();
+      renderTiffin();
+      openTiffinDrawer(p);
+      showToast((p.plan_code || "Plan") + " payment marked " + payStatusShort(nextStatus));
+      return true;
+    };
+    if (p.status !== "cancelled" && ["pending", "awaiting_verification", "rejected"].includes(p.payment_status)) {
+      const tvb = el("button", "adm-btn adm-btn--sage adm-btn--sm", p.is_demo_payment ? "Verify Demo Paid" : "Verify Paid");
+      tvb.type = "button";
+      tvb.addEventListener("click", function () { runVerifyTiffin("paid", p.is_demo_payment ? "Verified demo payment" : "Verified by admin", false); });
+      tPayBtns.appendChild(tvb);
+    }
+    if (p.payment_method === "upi" && ["pending", "awaiting_verification"].includes(p.payment_status)) {
+      const trb = el("button", "adm-btn adm-btn--outline adm-btn--sm adm-btn--danger", "Reject Payment");
+      trb.type = "button";
+      trb.addEventListener("click", function () {
+        openConfirm({
+          title: "Reject payment for " + (p.plan_code || "plan") + "?",
+          message: "Customer will see your note and can resubmit a corrected UPI reference.",
+          okLabel: "Reject Payment",
+          askReason: true,
+          reasonLabel: "Rejection Reason (required)",
+          onConfirm: async function () {
+            const note = $("confirm-reason-input").value.trim();
+            if (note.length < 3) { showToast("Please enter a brief rejection reason.", true); return; }
+            closeConfirm();
+            await runVerifyTiffin("rejected", note, false);
+          }
+        });
+      });
+      tPayBtns.appendChild(trb);
+    }
+    if (p.payment_status === "paid") {
+      const tref = el("button", "adm-btn adm-btn--outline adm-btn--sm adm-btn--danger", "Mark Refunded");
+      tref.type = "button";
+      tref.addEventListener("click", function () {
+        openConfirm({
+          title: "Confirm Refund for " + (p.plan_code || "plan") + "?",
+          message: "Only mark as refunded after an actual refund has been sent.",
+          okLabel: "Confirm Refund",
+          askReason: true,
+          reasonLabel: "Refund Reference / Note (required)",
+          askRefundConfirm: true,
+          onConfirm: async function () {
+            const note = $("confirm-reason-input").value.trim();
+            const confirmed = Boolean($("confirm-refund-chk") && $("confirm-refund-chk").checked);
+            if (!confirmed || note.length < 3) { showToast("Check the confirmation box and enter the refund reference/note.", true); return; }
+            closeConfirm();
+            await runVerifyTiffin("refunded", note, true);
+          }
+        });
+      });
+      tPayBtns.appendChild(tref);
+    }
+    if (tPayBtns.children.length > 0) meals.appendChild(tPayBtns);
     body.appendChild(meals);
 
     // COD Delivery Progress & Settlement (uses migration 008 server-side RPC)
@@ -1355,6 +1559,13 @@
     $("set-email").textContent = adminEmail || "—";
     const r = (typeof DELIVERY_RULES === "object" && DELIVERY_RULES) ? DELIVERY_RULES : { city: "Lucknow", freeAbove: 199, fee: 30, tiffinDeliveryIncluded: true, cancelWindowMinutes: 10 };
     $("set-city").textContent = r.city;
+    if ($("set-payment-mode")) {
+      const pCfg = (typeof PAYMENT_CONFIG === "object" && PAYMENT_CONFIG) ? PAYMENT_CONFIG : null;
+      const isDemo = !pCfg || pCfg.demoMode || !String(pCfg.upiId || "").trim();
+      $("set-payment-mode").textContent = isDemo
+        ? "COD + DEMO UPI (non-payable preview; configure in assets/data/payment-config.js)"
+        : "COD + Manual UPI (" + pCfg.upiId + ")";
+    }
     const ul = $("set-delivery-rules"); ul.innerHTML = "";
     [
       "Delivery city: " + r.city + " only",
@@ -1400,6 +1611,18 @@
     $("migration-banner").hidden = hasMigration006 && hasStorageBucket;
   }
 
+  const ADMIN_SUB_COLUMNS_012 = [
+    "id", "plan_code", "user_id", "customer_name", "customer_email", "delivery_address",
+    "delivery_time", "menu_date", "plan_type", "start_date", "weekdays", "slots",
+    "per_day_price", "scheduled_days", "total_price",
+    "pause_from", "pause_to", "pause_status",
+    "extended_days", "extended_end_date", "delivered_days", "amount_collected",
+    "settlement_amount", "balance_due", "settled_at",
+    "payment_method", "payment_status", "upi_reference", "is_demo_payment",
+    "payment_verified_at", "payment_verification_note",
+    "status", "created_at", "updated_at"
+  ].join(", ");
+
   const ADMIN_SUB_COLUMNS_008 = [
     "id", "plan_code", "user_id", "customer_name", "customer_email", "delivery_address",
     "delivery_time", "menu_date", "plan_type", "start_date", "weekdays", "slots",
@@ -1421,10 +1644,17 @@
   async function fetchAdminPlans() {
     let res = await client
       .from("tiffin_subscriptions")
-      .select(ADMIN_SUB_COLUMNS_008)
+      .select(ADMIN_SUB_COLUMNS_012)
       .order("created_at", { ascending: false })
       .limit(200);
-    if (res.error && (res.error.code === "42703" || /column .* does not exist/i.test(res.error.message || ""))) {
+    if (res.error && (res.error.code === "42703" || res.error.code === "PGRST204" || /column .* does not exist/i.test(res.error.message || ""))) {
+      res = await client
+        .from("tiffin_subscriptions")
+        .select(ADMIN_SUB_COLUMNS_008)
+        .order("created_at", { ascending: false })
+        .limit(200);
+    }
+    if (res.error && (res.error.code === "42703" || res.error.code === "PGRST204" || /column .* does not exist/i.test(res.error.message || ""))) {
       res = await client
         .from("tiffin_subscriptions")
         .select(ADMIN_SUB_COLUMNS_BASE)

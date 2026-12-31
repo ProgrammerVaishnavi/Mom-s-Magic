@@ -184,6 +184,17 @@
   const confirmBtn = document.getElementById("confirm-btn");
   const confirmationBox = document.getElementById("subscription-confirmation");
   const confirmationText = document.getElementById("subscription-confirmation-text");
+  const confirmationNote = document.getElementById("subscription-confirmation-note");
+  const tiffinPaySection = document.getElementById("tiffin-payment-section");
+  const tiffinDemoPill = document.getElementById("tiffin-demo-pill");
+  const tiffinUpiOpt = document.getElementById("tiffin-upi-opt");
+  const tiffinUpiTitle = document.getElementById("tiffin-upi-title");
+  const tiffinUpiSub = document.getElementById("tiffin-upi-sub");
+  const tiffinUpiPanel = document.getElementById("tiffin-upi-panel");
+  const tiffinUpiError = document.getElementById("tiffin-upi-error");
+  let tiffinPayMethod = "cod";
+  let tiffinUpiRef = "";
+  let tiffinUpiPanelCtrl = null;
 
   const myPlanSection = document.getElementById("my-plan");
   const myPlanSubtitle = document.getElementById("my-plan-subtitle");
@@ -963,6 +974,121 @@
       card.appendChild(metaEl);
       card.appendChild(addrEl);
 
+      // Payment method / status badge + inline UTR reference submission for UPI plans
+      const tPayMethod = String(plan.payment_method || "cod").toLowerCase();
+      const tPayStatus = String(plan.payment_status || "pending").toLowerCase();
+      const tIsDemo = Boolean(plan.is_demo_payment);
+      const tPayHelper = typeof MomsMagicPayment !== "undefined" ? MomsMagicPayment : null;
+      const tPayRow = document.createElement("div");
+      tPayRow.className = "mm-pay-badge-row";
+      tPayRow.style.marginTop = "0.45rem";
+      const tMethodB = document.createElement("span");
+      tMethodB.className = "mm-pay-badge";
+      tMethodB.textContent = tPayHelper
+        ? tPayHelper.formatPaymentMethodLabel(tPayMethod, tIsDemo)
+        : (tPayMethod === "upi" ? "UPI" : "Cash on Delivery");
+      const tStatusB = document.createElement("span");
+      tStatusB.className =
+        "mm-pay-badge " +
+        (tPayStatus === "paid"
+          ? "mm-pay-badge--paid"
+          : tPayStatus === "awaiting_verification"
+            ? "mm-pay-badge--await"
+            : tPayStatus === "rejected"
+              ? "mm-pay-badge--danger"
+              : "");
+      tStatusB.textContent = tPayHelper
+        ? tPayHelper.formatPaymentStatusLabel(tPayStatus, tPayMethod)
+        : tPayStatus;
+      tPayRow.appendChild(tMethodB);
+      tPayRow.appendChild(tStatusB);
+      if (tIsDemo) {
+        const dTag = document.createElement("span");
+        dTag.className = "mm-demo-pill";
+        dTag.textContent = "DEMO";
+        tPayRow.appendChild(dTag);
+      }
+      card.appendChild(tPayRow);
+
+      if (plan.upi_reference) {
+        const rMeta = document.createElement("p");
+        rMeta.className = "history-item__meta";
+        rMeta.textContent = "UPI Reference: " + plan.upi_reference;
+        card.appendChild(rMeta);
+      }
+      if (plan.payment_verification_note && (tPayStatus === "rejected" || tPayStatus === "refunded")) {
+        const vMeta = document.createElement("p");
+        vMeta.className = "history-item__meta";
+        vMeta.textContent = (tPayStatus === "refunded" ? "Refund note: " : "Verification note: ") + plan.payment_verification_note;
+        card.appendChild(vMeta);
+      }
+      if (
+        tPayMethod === "upi" &&
+        statusKey !== "cancelled" &&
+        statusKey !== "completed" &&
+        (tPayStatus === "pending" || tPayStatus === "rejected" || tPayStatus === "awaiting_verification")
+      ) {
+        const uBox = document.createElement("div");
+        uBox.className = "mm-utr-submit-box";
+        const uLbl = document.createElement("span");
+        uLbl.className = "history-item__meta";
+        uLbl.textContent = tIsDemo
+          ? "Submit Demo Transaction Reference (no real money):"
+          : "Submit UPI / UTR Reference for verification:";
+        const uRow = document.createElement("div");
+        uRow.className = "mm-utr-submit-row";
+        const uIn = document.createElement("input");
+        uIn.type = "text";
+        uIn.className = "tiffin-input";
+        uIn.maxLength = 40;
+        uIn.placeholder = tIsDemo ? "e.g., DEMO-123456" : "e.g., 436512345678";
+        uIn.value = plan.upi_reference || "";
+        const uBtn = document.createElement("button");
+        uBtn.type = "button";
+        uBtn.className = "order-btn order-btn--primary order-btn--sm";
+        uBtn.textContent = "Submit Ref";
+        const uErr = document.createElement("p");
+        uErr.className = "tiffin-inline-error";
+        uErr.setAttribute("role", "alert");
+
+        uBtn.addEventListener("click", async function () {
+          uErr.textContent = "";
+          const rv = uIn.value.trim();
+          if (!rv || (tPayHelper && !tPayHelper.isValidUpiRef(rv))) {
+            uErr.textContent = "Enter a valid reference (6–40 letters, digits, ., _, or -).";
+            return;
+          }
+          uBtn.disabled = true;
+          uBtn.textContent = "Submitting...";
+          try {
+            await MomsMagicTiffinAPI.submitPaymentReference(plan.id, rv);
+            showToast("Payment reference submitted for verification.");
+            await renderPlanHistory(user);
+          } catch (err) {
+            uErr.textContent = (err && err.message) || "Could not submit reference.";
+            uBtn.disabled = false;
+            uBtn.textContent = "Submit Ref";
+          }
+        });
+        uRow.appendChild(uIn);
+        if (tIsDemo && tPayHelper) {
+          const gBtn = document.createElement("button");
+          gBtn.type = "button";
+          gBtn.className = "mm-upi-gen-btn";
+          gBtn.textContent = "Generate Demo Ref";
+          gBtn.addEventListener("click", function () {
+            uIn.value = tPayHelper.generateDemoUpiRef("TDEMO");
+            uErr.textContent = "";
+          });
+          uRow.appendChild(gBtn);
+        }
+        uRow.appendChild(uBtn);
+        uBox.appendChild(uLbl);
+        uBox.appendChild(uRow);
+        uBox.appendChild(uErr);
+        card.appendChild(uBox);
+      }
+
       if (plan.pause_from && plan.pause_to) {
         const pauseNote = document.createElement("p");
         pauseNote.className = "history-item__pause-note";
@@ -1434,6 +1560,12 @@
       valid = false;
     }
 
+    if (tiffinUpiError) tiffinUpiError.textContent = "";
+    if (tiffinPayMethod === "upi" && tiffinUpiRef && typeof MomsMagicPayment !== "undefined" && !MomsMagicPayment.isValidUpiRef(tiffinUpiRef)) {
+      if (tiffinUpiError) tiffinUpiError.textContent = "Enter a valid UPI reference (6–40 chars) or leave blank to submit later.";
+      valid = false;
+    }
+
     if (!valid) return;
 
     if (typeof MomsMagicTiffinAPI === "undefined") {
@@ -1467,6 +1599,8 @@
         weekdays: selectedWeekdayNums,
         pauseFrom: planState.pauseFrom || "",
         pauseTo: planState.pauseTo || "",
+        paymentMethod: tiffinPayMethod,
+        upiReference: tiffinPayMethod === "upi" ? tiffinUpiRef : "",
         slots: totals.activeSlotIds.map(function (id) {
           const st = slotCustom[id];
           return {
@@ -1488,9 +1622,23 @@
       const serverDays = Number(serverPlan.scheduled_days) || totals.scheduledDays;
       const serverTotal = Number(serverPlan.total_price) || 0;
       const serverCode = serverPlan.plan_code || "";
+      const pMethodUsed = serverPlan.payment_method || tiffinPayMethod || "cod";
+      const pDemoUsed = Boolean(serverPlan.is_demo_payment);
+      const pHelper = typeof MomsMagicPayment !== "undefined" ? MomsMagicPayment : null;
+      const pMethodLabel = pHelper
+        ? pHelper.formatPaymentMethodLabel(pMethodUsed, pDemoUsed)
+        : (pMethodUsed === "upi" ? "UPI" : "Cash on Delivery");
+      const pStatusLabel = pHelper
+        ? pHelper.formatPaymentStatusLabel(serverPlan.payment_status, pMethodUsed)
+        : (serverPlan.payment_status || "pending");
+
+      tiffinPayMethod = "cod";
+      tiffinUpiRef = "";
+      if (tiffinUpiPanelCtrl) tiffinUpiPanelCtrl.setRef("");
+      syncTiffinPaymentUI();
 
       confirmationText.textContent =
-        (serverCode ? serverCode + " — " : "") +
+        (serverCode ? "Plan ID: " + serverCode + " — " : "") +
         slotNames +
         " (" +
         (planLabelObj ? planLabelObj.label : planState.planType) +
@@ -1501,9 +1649,19 @@
         planState.startDate +
         " · Total: " +
         formatINR(serverTotal) +
+        " · " + pMethodLabel + " (" + pStatusLabel + ")" +
+        (serverPlan.upi_reference ? " · Ref: " + serverPlan.upi_reference : "") +
         " · Status: " +
         MomsMagicTiffinAPI.formatPlanStatusLabel(serverPlan.status) +
         ".";
+      if (confirmationNote) {
+        confirmationNote.textContent =
+          pMethodUsed === "upi"
+            ? (pDemoUsed
+              ? "DEMO PAYMENT MODE — No real money was transferred. Admin will verify your demo reference."
+              : "Manual UPI — Our team will verify your transaction reference shortly.")
+            : "Cash on Delivery — final plan total verified on our server.";
+      }
       confirmationBox.hidden = false;
       showToast("Tiffin plan saved!");
 
@@ -1807,6 +1965,50 @@
     }
   });
 
+  function syncTiffinPaymentUI() {
+    const payHelper = typeof MomsMagicPayment !== "undefined" ? MomsMagicPayment : null;
+    const isDemo = Boolean(payHelper && payHelper.isDemoMode());
+    const upiEnabled = Boolean(payHelper && payHelper.CONFIG && payHelper.CONFIG.upiEnabled);
+
+    if (tiffinUpiOpt) tiffinUpiOpt.hidden = !upiEnabled;
+    if (tiffinDemoPill) tiffinDemoPill.hidden = !(isDemo && upiEnabled);
+    if (tiffinUpiTitle) tiffinUpiTitle.textContent = isDemo ? "UPI / QR (Demo)" : "Manual UPI / QR";
+    if (tiffinUpiSub) tiffinUpiSub.textContent = isDemo ? "Simulated · No charge" : "Pay & submit UTR ref";
+
+    if (tiffinPaySection) {
+      tiffinPaySection.querySelectorAll("[data-tiffin-pay]").forEach(function (btn) {
+        const active = btn.getAttribute("data-tiffin-pay") === tiffinPayMethod;
+        btn.classList.toggle("is-selected", active);
+        btn.setAttribute("aria-checked", String(active));
+      });
+    }
+    if (tiffinUpiPanel) {
+      const show = tiffinPayMethod === "upi" && upiEnabled && Boolean(payHelper);
+      tiffinUpiPanel.hidden = !show;
+      if (show && !tiffinUpiPanelCtrl) {
+        tiffinUpiPanelCtrl = payHelper.renderUpiPanel(tiffinUpiPanel, {
+          initialRef: tiffinUpiRef,
+          demoPrefix: "TDEMO",
+          onRefChange: function (val) {
+            tiffinUpiRef = val;
+            if (tiffinUpiError) tiffinUpiError.textContent = "";
+          }
+        });
+      }
+    }
+  }
+
+  if (tiffinPaySection) {
+    tiffinPaySection.querySelectorAll("[data-tiffin-pay]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        tiffinPayMethod = btn.getAttribute("data-tiffin-pay") === "upi" ? "upi" : "cod";
+        if (tiffinUpiError) tiffinUpiError.textContent = "";
+        syncTiffinPaymentUI();
+      });
+    });
+  }
+
+  syncTiffinPaymentUI();
   renderTiffinSelectedAddress();
   refreshTiffinAddresses();
   renderPlanHistory(activeUser);

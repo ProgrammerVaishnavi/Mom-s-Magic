@@ -231,6 +231,10 @@
       delivery_address: String(orderInput.deliveryAddress || "").trim(),
       tip_amount: Math.max(0, Math.round(Number(orderInput.tipAmount) || 0)),
       notes: orderInput.notes ? String(orderInput.notes).trim() : "",
+      payment_method: orderInput.paymentMethod === "upi" ? "upi" : "cod",
+      upi_reference: orderInput.paymentMethod === "upi" && orderInput.upiReference
+        ? String(orderInput.upiReference).trim()
+        : "",
       items: buildServerOrderItems(orderInput.cartItems)
     };
 
@@ -263,10 +267,21 @@
     let res = await client
       .from("orders")
       .select(
-        "id, order_code, subtotal, tip_amount, delivery_fee, total_amount, payment_method, payment_status, order_status, delivery_address, created_at, order_items ( dish_id, dish_name, quantity, unit_total_price, line_total_price )"
+        "id, order_code, subtotal, tip_amount, delivery_fee, total_amount, payment_method, payment_status, upi_reference, is_demo_payment, payment_verified_at, payment_verification_note, order_status, delivery_address, cancel_reason, created_at, order_items ( dish_id, dish_name, quantity, unit_total_price, line_total_price )"
       )
       .order("created_at", { ascending: false })
       .limit(30);
+
+    // Fallback if 012/006 columns aren't applied yet
+    if (res.error && isUndefinedColumnError(res.error)) {
+      res = await client
+        .from("orders")
+        .select(
+          "id, order_code, subtotal, tip_amount, delivery_fee, total_amount, payment_method, payment_status, order_status, delivery_address, created_at, order_items ( dish_id, dish_name, quantity, unit_total_price, line_total_price )"
+        )
+        .order("created_at", { ascending: false })
+        .limit(30);
+    }
 
     // Fallback if dish_id column isn't exposed on older schemas
     if (res.error && isUndefinedColumnError(res.error)) {
@@ -294,6 +309,24 @@
     return data;
   }
 
+  /**
+   * Submits or updates a customer's UPI transaction reference on an unpaid UPI order.
+   * Server validates format, cross-table uniqueness, ownership, and forces demo mode.
+   */
+  async function submitPaymentReference(orderId, upiReference) {
+    const client = getClient();
+    if (!client) throw new Error("Database is not configured yet.");
+    const uid = await getAuthenticatedUserId(client);
+    if (!uid) throw new Error("Please log in to submit a payment reference.");
+    const { data, error } = await client.rpc("submit_payment_reference", {
+      p_kind: "order",
+      p_record_id: orderId,
+      p_upi_reference: String(upiReference || "").trim()
+    });
+    if (error) throw error;
+    return data;
+  }
+
   global.MomsMagicOrdersAPI = {
     generateIdempotencyKey: generateIdempotencyKey,
     formatStatusLabel: formatStatusLabel,
@@ -301,6 +334,7 @@
     saveAddress: saveAddress,
     deleteAddress: deleteAddress,
     placeOrder: placeOrder,
+    submitPaymentReference: submitPaymentReference,
     cancelOrder: cancelOrder,
     listMyOrders: listMyOrders
   };

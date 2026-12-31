@@ -481,15 +481,162 @@
 
       const totalsRow = document.createElement("div");
       totalsRow.className = "order-hist-card__totals";
-      const payEl = document.createElement("span");
-      payEl.className = "history-item__payment";
-      payEl.textContent = "Cash on Delivery · " + (order.payment_status === "paid" ? "Paid" : "Pay on delivery");
+      const payBadgeRow = document.createElement("div");
+      payBadgeRow.className = "mm-pay-badge-row";
+      const payMethod = String(order.payment_method || "cod").toLowerCase();
+      const payStatus = String(order.payment_status || "pending").toLowerCase();
+      const isDemo = Boolean(order.is_demo_payment);
+      const payHelper = typeof MomsMagicPayment !== "undefined" ? MomsMagicPayment : null;
+      const methodBadge = document.createElement("span");
+      methodBadge.className = "mm-pay-badge";
+      methodBadge.textContent = payHelper
+        ? payHelper.formatPaymentMethodLabel(payMethod, isDemo)
+        : (payMethod === "upi" ? "UPI" : "Cash on Delivery");
+      const payStatusBadge = document.createElement("span");
+      payStatusBadge.className =
+        "mm-pay-badge " +
+        (payStatus === "paid"
+          ? "mm-pay-badge--paid"
+          : payStatus === "awaiting_verification"
+            ? "mm-pay-badge--await"
+            : payStatus === "rejected"
+              ? "mm-pay-badge--danger"
+              : "");
+      payStatusBadge.textContent = payHelper
+        ? payHelper.formatPaymentStatusLabel(payStatus, payMethod)
+        : (payStatus === "paid" ? "Paid" : "Pay on delivery");
+      payBadgeRow.appendChild(methodBadge);
+      payBadgeRow.appendChild(payStatusBadge);
+      if (isDemo) {
+        const demoTag = document.createElement("span");
+        demoTag.className = "mm-demo-pill";
+        demoTag.textContent = "DEMO";
+        payBadgeRow.appendChild(demoTag);
+      }
+
       const totalEl = document.createElement("strong");
       totalEl.className = "history-item__total";
       totalEl.textContent = formatINR(order.total_amount || order.subtotal || 0);
-      totalsRow.appendChild(payEl);
+      totalsRow.appendChild(payBadgeRow);
       totalsRow.appendChild(totalEl);
       metaBlock.appendChild(totalsRow);
+
+      if (order.upi_reference) {
+        const refMeta = document.createElement("p");
+        refMeta.className = "history-item__payment";
+        refMeta.textContent = "UPI Reference: " + order.upi_reference;
+        metaBlock.appendChild(refMeta);
+      }
+      if (order.payment_verification_note && (payStatus === "rejected" || payStatus === "refunded")) {
+        const vNote = document.createElement("p");
+        vNote.className = "history-item__payment";
+        vNote.textContent = (payStatus === "refunded" ? "Refund note: " : "Verification note: ") + order.payment_verification_note;
+        metaBlock.appendChild(vNote);
+      }
+
+      /* 5-Step Order Tracking Stepper */
+      const TRACK_STEPS = [
+        ["pending", "Placed"],
+        ["confirmed", "Confirmed"],
+        ["preparing", "Preparing"],
+        ["out_for_delivery", "On the way"],
+        ["delivered", "Delivered"]
+      ];
+      if (statusKey === "cancelled") {
+        const cancelTrack = document.createElement("p");
+        cancelTrack.className = "mm-track-cancelled";
+        cancelTrack.textContent = "Order cancelled" + (order.cancel_reason ? " — " + order.cancel_reason : ".");
+        metaBlock.appendChild(cancelTrack);
+      } else {
+        const curIdx = Math.max(0, TRACK_STEPS.findIndex(function (s) { return s[0] === statusKey; }));
+        const stepper = document.createElement("div");
+        stepper.className = "mm-track-steps";
+        stepper.setAttribute("aria-label", "Order tracking progress");
+        TRACK_STEPS.forEach(function (pair, idx) {
+          const st = document.createElement("div");
+          st.className = "mm-track-step" + (idx < curIdx ? " is-done" : idx === curIdx ? " is-current" : "");
+          const dot = document.createElement("span");
+          dot.className = "mm-track-step__dot";
+          dot.setAttribute("aria-hidden", "true");
+          const lbl = document.createElement("span");
+          lbl.textContent = pair[1];
+          st.appendChild(dot);
+          st.appendChild(lbl);
+          stepper.appendChild(st);
+        });
+        metaBlock.appendChild(stepper);
+      }
+
+      /* Inline UTR submission box for unpaid UPI orders */
+      if (
+        payMethod === "upi" &&
+        statusKey !== "cancelled" &&
+        (payStatus === "pending" || payStatus === "rejected" || payStatus === "awaiting_verification")
+      ) {
+        const utrBox = document.createElement("div");
+        utrBox.className = "mm-utr-submit-box";
+        const utrLbl = document.createElement("span");
+        utrLbl.className = "history-item__payment";
+        utrLbl.textContent =
+          payStatus === "awaiting_verification"
+            ? "Update reference before verification (optional):"
+            : isDemo
+              ? "Submit Demo Transaction Reference (no real money):"
+              : "Submit UPI / UTR Reference for verification:";
+        const utrRow = document.createElement("div");
+        utrRow.className = "mm-utr-submit-row";
+        const utrIn = document.createElement("input");
+        utrIn.type = "text";
+        utrIn.className = "order-input";
+        utrIn.maxLength = 40;
+        utrIn.placeholder = isDemo ? "e.g., DEMO-123456" : "e.g., 436512345678";
+        utrIn.value = order.upi_reference || "";
+        const utrBtn = document.createElement("button");
+        utrBtn.type = "button";
+        utrBtn.className = "order-btn order-btn--primary order-btn--sm";
+        utrBtn.textContent = "Submit Ref";
+        const utrErr = document.createElement("p");
+        utrErr.className = "order-error";
+        utrErr.setAttribute("role", "alert");
+
+        utrBtn.addEventListener("click", async function () {
+          utrErr.textContent = "";
+          const refVal = utrIn.value.trim();
+          if (!refVal || (payHelper && !payHelper.isValidUpiRef(refVal))) {
+            utrErr.textContent = "Enter a valid reference (6–40 letters, digits, ., _, or -).";
+            return;
+          }
+          utrBtn.disabled = true;
+          utrBtn.textContent = "Submitting...";
+          try {
+            await MomsMagicOrdersAPI.submitPaymentReference(order.id, refVal);
+            showToast("Payment reference submitted for verification.");
+            renderOrderHistory(loadUser() || user);
+          } catch (err) {
+            utrErr.textContent = (err && err.message) || "Could not submit reference.";
+            utrBtn.disabled = false;
+            utrBtn.textContent = "Submit Ref";
+          }
+        });
+
+        utrRow.appendChild(utrIn);
+        if (isDemo && payHelper) {
+          const genB = document.createElement("button");
+          genB.type = "button";
+          genB.className = "mm-upi-gen-btn";
+          genB.textContent = "Generate Demo Ref";
+          genB.addEventListener("click", function () {
+            utrIn.value = payHelper.generateDemoUpiRef("DEMO");
+            utrErr.textContent = "";
+          });
+          utrRow.appendChild(genB);
+        }
+        utrRow.appendChild(utrBtn);
+        utrBox.appendChild(utrLbl);
+        utrBox.appendChild(utrRow);
+        utrBox.appendChild(utrErr);
+        metaBlock.appendChild(utrBox);
+      }
 
       /* Expandable Details panel */
       const detailsPanel = document.createElement("div");

@@ -169,16 +169,25 @@
               '</div>' +
             '</div>' +
 
-            /* 6. Cash on Delivery & Policy Card */
-            '<div class="cart-card">' +
-              '<div class="checkout-payment-row">' +
-                '<div>' +
-                  '<p class="checkout-payment-title">Cash on Delivery</p>' +
-                  '<p class="checkout-payment-sub">Pay when your meal arrives. Server-verified total.</p>' +
-                '</div>' +
-                '<span class="checkout-payment-badge">COD</span>' +
+            /* 6. Payment Method (COD + Manual Demo UPI) & Policy Card */
+            '<div class="cart-card checkout-pay-card" id="checkout-payment-card">' +
+              '<div class="checkout-card__head">' +
+                '<h3 class="checkout-card__title">Payment method</h3>' +
+                '<span class="mm-demo-pill" id="checkout-demo-pill" hidden>DEMO</span>' +
               '</div>' +
-              '<p class="checkout-policy-inline">Cancel within 10 minutes in My Orders. <a href="policy.html">Read policy</a>.</p>' +
+              '<div class="mm-pay-options" role="radiogroup" aria-label="Choose payment method">' +
+                '<button type="button" class="mm-pay-opt is-selected" data-pay-method="cod" role="radio" aria-checked="true">' +
+                  '<span class="mm-pay-opt__title">Cash on Delivery</span>' +
+                  '<span class="mm-pay-opt__sub">Pay when meal arrives</span>' +
+                '</button>' +
+                '<button type="button" class="mm-pay-opt" data-pay-method="upi" role="radio" aria-checked="false" id="checkout-upi-opt">' +
+                  '<span class="mm-pay-opt__title" id="checkout-upi-title">UPI / QR (Demo)</span>' +
+                  '<span class="mm-pay-opt__sub" id="checkout-upi-sub">Simulated · No real charge</span>' +
+                '</button>' +
+              '</div>' +
+              '<div id="checkout-upi-panel" hidden></div>' +
+              '<p class="order-error" id="checkout-upi-error" role="alert"></p>' +
+              '<p class="checkout-policy-inline">Cancel within 10 minutes in My Orders (before preparation). Server-verified total. <a href="policy.html">Read policy</a>.</p>' +
             '</div>' +
 
             '<p class="order-error checkout-submit-error" id="checkout-submit-error" role="alert"></p>' +
@@ -196,9 +205,11 @@
               '<svg class="icon icon--lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>' +
             '</div>' +
             '<h3 class="order-confirmation__title">Order Placed!</h3>' +
+            '<p class="order-confirmation__code" id="order-confirmation-code"></p>' +
             '<p class="order-confirmation__text" id="order-confirmation-text"></p>' +
-            '<p class="checkout-note">Payment method: Cash on Delivery.</p>' +
-            '<a class="order-btn order-btn--soft order-btn--sm" href="' + historyHref + '" id="order-confirm-history-link">View My Orders</a>' +
+            '<div class="order-confirmation__meta" id="order-confirmation-meta"></div>' +
+            '<p class="checkout-note" id="order-confirmation-note">Payment method: Cash on Delivery.</p>' +
+            '<a class="order-btn order-btn--primary order-btn--sm" href="' + historyHref + '" id="order-confirm-history-link">Track Order in My Orders</a>' +
           '</div>' +
         '</div>' +
 
@@ -271,6 +282,9 @@
     let isPlacingOrder = false;
     let pendingIdempotencyKey = null;
     let contactExpanded = false;
+    let paymentMethod = "cod";
+    let upiRef = "";
+    let upiPanelCtrl = null;
 
     const drawer = document.getElementById("cart-drawer");
     const backdrop = document.getElementById("cart-backdrop");
@@ -308,6 +322,16 @@
     const emailErrorEl = document.getElementById("checkout-email-error");
 
     const submitErrorEl = document.getElementById("checkout-submit-error");
+    const demoPillEl = document.getElementById("checkout-demo-pill");
+    const payCardEl = document.getElementById("checkout-payment-card");
+    const upiOptBtn = document.getElementById("checkout-upi-opt");
+    const upiTitleEl = document.getElementById("checkout-upi-title");
+    const upiSubEl = document.getElementById("checkout-upi-sub");
+    const upiPanelEl = document.getElementById("checkout-upi-panel");
+    const upiErrorEl = document.getElementById("checkout-upi-error");
+    const confirmCodeEl = document.getElementById("order-confirmation-code");
+    const confirmMetaEl = document.getElementById("order-confirmation-meta");
+    const confirmNoteEl = document.getElementById("order-confirmation-note");
 
     const stickyAddrRow = document.getElementById("sticky-addr-row");
     const stickyAddrIconEl = document.getElementById("sticky-addr-icon");
@@ -353,6 +377,7 @@
           userId: user ? user.id || "" : "",
           selectedAddressId: (selectedAddress && selectedAddress.id) || draftAddressId || null,
           tipAmount: Math.max(0, Number(tipAmount) || 0),
+          paymentMethod: paymentMethod === "upi" ? "upi" : "cod",
           contact: {
             name: nameInput ? nameInput.value : "",
             phone: phoneInput ? phoneInput.value : "",
@@ -371,6 +396,9 @@
       const draft = readDraft();
       if (!draft) return;
       tipAmount = Math.max(0, Math.min(500, Math.round(Number(draft.tipAmount) || 0)));
+      if (draft.paymentMethod === "upi" || draft.paymentMethod === "cod") {
+        paymentMethod = draft.paymentMethod;
+      }
       if (draft.selectedAddressId) {
         draftAddressId = draft.selectedAddressId;
         const found = cachedAddresses.find(function (a) { return a.id === draft.selectedAddressId; });
@@ -613,6 +641,8 @@
       if (contactCardEl) contactCardEl.hidden = !user;
 
       if (placeOrderBtn && placeOrderLabelEl) {
+        const payHelper = typeof MomsMagicPayment !== "undefined" ? MomsMagicPayment : null;
+        const isDemoUpi = Boolean(payHelper && payHelper.isDemoMode());
         if (!user) {
           placeOrderBtn.disabled = getCart().length === 0;
           placeOrderLabelEl.textContent = "Login to Place Order";
@@ -624,7 +654,10 @@
         } else {
           const check = getValidationState(false);
           placeOrderBtn.disabled = !check.ok;
-          placeOrderLabelEl.textContent = "Place COD Order";
+          placeOrderLabelEl.textContent =
+            paymentMethod === "upi"
+              ? (isDemoUpi ? "Place Demo UPI Order" : "Place UPI Order")
+              : "Place COD Order";
           if (readyHintEl) {
             readyHintEl.textContent = check.hint;
             readyHintEl.hidden = !check.hint;
@@ -801,6 +834,12 @@
         return;
       }
 
+      if (upiErrorEl) upiErrorEl.textContent = "";
+      if (paymentMethod === "upi" && upiRef && typeof MomsMagicPayment !== "undefined" && !MomsMagicPayment.isValidUpiRef(upiRef)) {
+        if (upiErrorEl) upiErrorEl.textContent = "Enter a valid UPI reference (6–40 letters, digits, ., _, or -) or leave blank to submit later.";
+        return;
+      }
+
       if (!pendingIdempotencyKey && typeof MomsMagicOrdersAPI !== "undefined") {
         pendingIdempotencyKey = MomsMagicOrdersAPI.generateIdempotencyKey();
       }
@@ -816,11 +855,27 @@
           customerPhone: check.phoneRaw,
           deliveryAddress: (selectedAddress.label ? selectedAddress.label + ": " : "") + selectedAddress.address,
           tipAmount: getTotals().tip,
+          paymentMethod: paymentMethod,
+          upiReference: paymentMethod === "upi" ? upiRef : "",
           cartItems: getCart()
         });
 
+        const payMethodUsed = result.payment_method || paymentMethod || "cod";
+        const isDemoUsed = Boolean(result.is_demo_payment);
+        const payHelper = typeof MomsMagicPayment !== "undefined" ? MomsMagicPayment : null;
+        const payMethodLabel = payHelper
+          ? payHelper.formatPaymentMethodLabel(payMethodUsed, isDemoUsed)
+          : (payMethodUsed === "upi" ? "UPI" : "Cash on Delivery");
+        const payStatusLabel = payHelper
+          ? payHelper.formatPaymentStatusLabel(result.payment_status, payMethodUsed)
+          : (result.payment_status || "pending");
+
         pendingIdempotencyKey = null;
         tipAmount = 0;
+        paymentMethod = "cod";
+        upiRef = "";
+        if (upiPanelCtrl) upiPanelCtrl.setRef("");
+        syncPaymentUI();
         if (tipCustomWrap) tipCustomWrap.hidden = true;
         if (tipCustomInput) tipCustomInput.value = "";
         setContactExpanded(false);
@@ -828,17 +883,46 @@
         clearDraft();
         clearCart();
 
+        if (confirmCodeEl) {
+          confirmCodeEl.textContent = "Order ID: " + (result.order_code || "Confirmed");
+        }
         if (confirmTextEl) {
           confirmTextEl.textContent =
             "Thank you, " +
             check.nameVal +
-            "! Order " +
-            result.order_code +
-            " (" +
+            "! Your order for " +
             formatINR(result.total_amount) +
-            ", Cash on Delivery · Status: " +
+            " has been placed (" +
             MomsMagicOrdersAPI.formatStatusLabel(result.order_status) +
-            ") has been placed and added to My Orders.";
+            ").";
+        }
+        if (confirmMetaEl) {
+          confirmMetaEl.innerHTML = "";
+          const rows = [
+            ["Payment Method", payMethodLabel],
+            ["Payment Status", payStatusLabel]
+          ];
+          if (result.upi_reference) rows.push(["Reference", result.upi_reference]);
+          rows.push(["Order Total", formatINR(result.total_amount)]);
+          rows.forEach(function (pair) {
+            const row = document.createElement("div");
+            row.className = "order-confirmation__row";
+            const k = document.createElement("span");
+            k.textContent = pair[0];
+            const v = document.createElement("strong");
+            v.textContent = pair[1];
+            row.appendChild(k);
+            row.appendChild(v);
+            confirmMetaEl.appendChild(row);
+          });
+        }
+        if (confirmNoteEl) {
+          confirmNoteEl.textContent =
+            payMethodUsed === "upi"
+              ? (isDemoUsed
+                ? "DEMO PAYMENT MODE — No real money was transferred. Admin will verify your demo reference."
+                : "Manual UPI — Our team will verify your transaction reference shortly.")
+              : "Cash on Delivery — Pay when your meal arrives.";
         }
         viewMode = "done";
         render();
@@ -886,7 +970,53 @@
       pendingIdempotencyKey = null;
     }
 
+    function syncPaymentUI() {
+      const payHelper = typeof MomsMagicPayment !== "undefined" ? MomsMagicPayment : null;
+      const isDemo = Boolean(payHelper && payHelper.isDemoMode());
+      const upiEnabled = Boolean(payHelper && payHelper.CONFIG && payHelper.CONFIG.upiEnabled);
+
+      if (upiOptBtn) upiOptBtn.hidden = !upiEnabled;
+      if (demoPillEl) demoPillEl.hidden = !(isDemo && upiEnabled);
+      if (upiTitleEl) upiTitleEl.textContent = isDemo ? "UPI / QR (Demo)" : "Manual UPI / QR";
+      if (upiSubEl) upiSubEl.textContent = isDemo ? "Simulated · No real charge" : "Pay & submit UTR ref";
+
+      if (payCardEl) {
+        payCardEl.querySelectorAll("[data-pay-method]").forEach(function (btn) {
+          const active = btn.getAttribute("data-pay-method") === paymentMethod;
+          btn.classList.toggle("is-selected", active);
+          btn.setAttribute("aria-checked", String(active));
+        });
+      }
+      if (upiPanelEl) {
+        const show = paymentMethod === "upi" && upiEnabled && Boolean(payHelper);
+        upiPanelEl.hidden = !show;
+        if (show && !upiPanelCtrl) {
+          upiPanelCtrl = payHelper.renderUpiPanel(upiPanelEl, {
+            initialRef: upiRef,
+            demoPrefix: "DEMO",
+            onRefChange: function (val) {
+              upiRef = val;
+              if (upiErrorEl) upiErrorEl.textContent = "";
+            }
+          });
+        }
+      }
+    }
+
+    if (payCardEl) {
+      payCardEl.querySelectorAll("[data-pay-method]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          paymentMethod = btn.getAttribute("data-pay-method") === "upi" ? "upi" : "cod";
+          if (upiErrorEl) upiErrorEl.textContent = "";
+          saveDraft();
+          syncPaymentUI();
+          updateTotalsAndButtons();
+        });
+      });
+    }
+
     hydrateDraftIntoUI();
+    syncPaymentUI();
 
     if (backBtn) backBtn.addEventListener("click", closeDrawer);
     if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
