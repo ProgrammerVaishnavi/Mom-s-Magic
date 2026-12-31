@@ -14,7 +14,7 @@
 
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="order.css" />
-  <link rel="stylesheet" href="assets/css/admin.css?v=4" />
+  <link rel="stylesheet" href="assets/css/admin.css?v=20261231g" />
 </head>
 <body class="order-page admin-page">
 
@@ -94,16 +94,28 @@
           <span class="adm-nav-item__badge adm-hide-collapsed" id="nav-badge-tiffin">0</span>
         </button>
 
-        <button type="button" class="adm-nav-item" data-tab="menu" role="tab" aria-selected="false" title="Menu">
+        <button type="button" class="adm-nav-item" data-tab="menu" role="tab" aria-selected="false" title="Dish Catalogue">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
-          <span class="adm-nav-item__label adm-hide-collapsed">Menu</span>
+          <span class="adm-nav-item__label adm-hide-collapsed">Dish Catalogue</span>
           <span class="adm-nav-item__badge adm-hide-collapsed" id="nav-badge-menu">0</span>
         </button>
 
-        <button type="button" class="adm-nav-item" data-tab="todays-menu" role="tab" aria-selected="false" title="Today's Menu">
+        <button type="button" class="adm-nav-item" data-tab="inventory" role="tab" aria-selected="false" title="Daily Menu &amp; Inventory">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect width="6" height="4" x="9" y="3" rx="1"/><path d="m9 14 2 2 4-4"/></svg>
+          <span class="adm-nav-item__label adm-hide-collapsed">Daily Menu &amp; Inventory</span>
+          <span class="adm-nav-item__badge adm-hide-collapsed" id="nav-badge-inventory">0</span>
+        </button>
+
+        <button type="button" class="adm-nav-item" data-tab="todays-menu" role="tab" aria-selected="false" title="Daily Tiffin Menu">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-          <span class="adm-nav-item__label adm-hide-collapsed">Today's Menu</span>
+          <span class="adm-nav-item__label adm-hide-collapsed">Daily Tiffin Menu</span>
           <span class="adm-nav-item__badge adm-hide-collapsed" id="nav-badge-today">0</span>
+        </button>
+
+        <button type="button" class="adm-nav-item" data-tab="payments" role="tab" aria-selected="false" title="Payments">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+          <span class="adm-nav-item__label adm-hide-collapsed">Payments</span>
+          <span class="adm-nav-item__badge adm-hide-collapsed" id="nav-badge-payments">0</span>
         </button>
 
         <button type="button" class="adm-nav-item" data-tab="settings" role="tab" aria-selected="false" title="Settings">
@@ -370,24 +382,114 @@
         <!-- ===============================================================
              4. MENU MANAGEMENT (LARGE FOOD CARDS + REAL IMAGE UPLOAD)
              =============================================================== -->
-        <section id="panel-menu" class="adm-section" role="tabpanel" aria-label="Menu Management" hidden>
+        <section id="panel-menu" class="adm-section" role="tabpanel" aria-label="Dish Catalogue" hidden>
           <div class="adm-toolbar">
             <div class="adm-pill-filters adm-pill-filters--scroll" id="menu-category-pills">
               <button type="button" class="adm-filter-pill is-active" data-mcat="all">All</button>
               <button type="button" class="adm-filter-pill" data-mcat="breakfast">Breakfast</button>
               <button type="button" class="adm-filter-pill" data-mcat="brunch">Brunch</button>
               <button type="button" class="adm-filter-pill" data-mcat="lunch">Lunch</button>
-              <button type="button" class="adm-filter-pill" data-mcat="dinner">Dinner</button>
-              <button type="button" class="adm-filter-pill" data-mcat="evening-snacks">Evening Snacks</button>
               <button type="button" class="adm-filter-pill" data-mcat="salads">Salads</button>
               <button type="button" class="adm-filter-pill" data-mcat="fresh-fruits">Fresh Fruits</button>
-              <button type="button" class="adm-filter-pill" data-mcat="beverages">Beverages</button>
-              <button type="button" class="adm-filter-pill" data-mcat="extras">Extras / Add-ons</button>
+              <button type="button" class="adm-filter-pill" data-mcat="evening-snacks">Evening Snacks</button>
+              <button type="button" class="adm-filter-pill" data-mcat="dinner">Dinner</button>
             </div>
-            <button type="button" class="adm-btn adm-btn--primary adm-btn--sm" id="add-dish-btn">+ Add New Dish</button>
+            <div class="adm-btn-row">
+              <label class="adm-check" style="font-size:0.78rem;"><input type="checkbox" id="menu-show-archived" /><span>Show archived</span></label>
+              <button type="button" class="adm-btn adm-btn--primary adm-btn--sm" id="add-dish-btn">+ Add New Dish</button>
+            </div>
           </div>
           <p class="adm-card__sub" id="menu-count-note" style="margin-bottom:0.9rem;">0 dishes</p>
           <div class="adm-menu-grid" id="menu-grid"></div>
+        </section>
+
+        <!-- ===============================================================
+             4B. DAILY MENU & INVENTORY (DATE-BASED SELLABLE PORTIONS)
+             =============================================================== -->
+        <section id="panel-inventory" class="adm-section" role="tabpanel" aria-label="Daily Menu &amp; Inventory" hidden>
+          <div class="adm-kpi-grid adm-kpi-grid--6" style="margin-bottom:1rem;">
+            <div class="adm-kpi"><span class="adm-kpi__label">Active Dishes</span><strong class="adm-kpi__val" id="inv-kpi-active">0</strong></div>
+            <div class="adm-kpi"><span class="adm-kpi__label">Prepared</span><strong class="adm-kpi__val" id="inv-kpi-prepared">0</strong></div>
+            <div class="adm-kpi"><span class="adm-kpi__label">Ordered / Reserved</span><strong class="adm-kpi__val" id="inv-kpi-reserved">0</strong></div>
+            <div class="adm-kpi adm-kpi--sage"><span class="adm-kpi__label">Remaining</span><strong class="adm-kpi__val" id="inv-kpi-remaining">0</strong></div>
+            <div class="adm-kpi"><span class="adm-kpi__label">Low Stock (&le;2)</span><strong class="adm-kpi__val" id="inv-kpi-low">0</strong></div>
+            <div class="adm-kpi adm-kpi--accent"><span class="adm-kpi__label">Sold Out</span><strong class="adm-kpi__val" id="inv-kpi-soldout">0</strong></div>
+          </div>
+
+          <div class="adm-card" style="margin-bottom:1rem;">
+            <div class="adm-toolbar" style="margin-bottom:0;">
+              <div class="adm-toolbar__row">
+                <label class="adm-label" for="inv-date-input" style="margin:0;white-space:nowrap;">Date (IST):</label>
+                <input type="date" id="inv-date-input" class="adm-input adm-w-auto" />
+                <select id="inv-cat-filter" class="adm-select adm-w-auto" aria-label="Filter inventory by category">
+                  <option value="all">All categories</option>
+                  <option value="breakfast">Breakfast</option>
+                  <option value="brunch">Brunch</option>
+                  <option value="lunch">Lunch</option>
+                  <option value="salads">Salads</option>
+                  <option value="fresh-fruits">Fresh Fruits</option>
+                  <option value="evening-snacks">Evening Snacks</option>
+                  <option value="dinner">Dinner</option>
+                </select>
+                <select id="inv-status-filter" class="adm-select adm-w-auto" aria-label="Filter inventory by availability">
+                  <option value="all">All statuses</option>
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                  <option value="unavailable">Unavailable</option>
+                </select>
+                <select id="inv-stock-filter" class="adm-select adm-w-auto" aria-label="Filter inventory by stock level">
+                  <option value="all">All stock levels</option>
+                  <option value="available">In stock (&gt;2)</option>
+                  <option value="low">Low stock (1–2)</option>
+                  <option value="soldout">Sold out (0)</option>
+                </select>
+              </div>
+              <div class="adm-btn-row">
+                <button type="button" class="adm-btn adm-btn--outline adm-btn--sm" id="inv-copy-prev-btn">Copy Previous Day</button>
+                <button type="button" class="adm-btn adm-btn--outline adm-btn--sm" id="inv-save-draft-btn">Save Drafts</button>
+                <button type="button" class="adm-btn adm-btn--sage adm-btn--sm" id="inv-publish-all-btn">Publish Menu</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="adm-card" style="margin-bottom:1rem;">
+            <div class="adm-card__head" style="margin-bottom:0.65rem;">
+              <div>
+                <h2 class="adm-card__title">Add Dish to Selected Day</h2>
+                <p class="adm-card__sub">Pick a catalogue dish and enter prepared sellable portions (saved as Draft until published).</p>
+              </div>
+            </div>
+            <div class="adm-toolbar__row">
+              <select id="inv-add-dish-select" class="adm-select" style="flex:1 1 14rem;" aria-label="Select dish to add"></select>
+              <input type="number" id="inv-add-qty-input" class="adm-input adm-w-auto" min="0" value="10" placeholder="Prepared qty" aria-label="Prepared quantity" style="width:7rem;" />
+              <select id="inv-add-status-select" class="adm-select adm-w-auto" aria-label="Initial status">
+                <option value="draft">Draft</option>
+                <option value="published">Publish Now</option>
+              </select>
+              <button type="button" class="adm-btn adm-btn--primary adm-btn--sm" id="inv-add-btn">+ Add to Menu</button>
+            </div>
+          </div>
+
+          <div class="adm-card adm-table-card adm-inv-table-wrap">
+            <div class="adm-table-scroll">
+              <table class="adm-table">
+                <thead>
+                  <tr>
+                    <th>Dish</th>
+                    <th>Category</th>
+                    <th>Price / Serving</th>
+                    <th>Prepared</th>
+                    <th>Ordered</th>
+                    <th>Remaining</th>
+                    <th>Status</th>
+                    <th>Adjust Stock</th>
+                  </tr>
+                </thead>
+                <tbody id="inv-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="adm-inv-mobile-grid" id="inv-mobile-cards"></div>
         </section>
 
         <!-- ===============================================================
@@ -428,6 +530,48 @@
                 </div>
               </div>
               <div class="adm-daily-slots" id="daily-slots-container"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             5B. PAYMENTS OVERVIEW (COD + DEMO UPI VERIFICATION QUEUE)
+             =============================================================== -->
+        <section id="panel-payments" class="adm-section" role="tabpanel" aria-label="Payments" hidden>
+          <div class="adm-toolbar">
+            <div class="adm-toolbar__row">
+              <select id="pay-filter-status" class="adm-select adm-w-auto" aria-label="Filter payments by status">
+                <option value="all">All payment statuses</option>
+                <option value="awaiting_verification">Awaiting Verification</option>
+                <option value="pending">Pending</option>
+                <option value="paid">Verified Paid</option>
+                <option value="rejected">Rejected</option>
+                <option value="refunded">Refund Confirmed</option>
+              </select>
+              <select id="pay-filter-method" class="adm-select adm-w-auto" aria-label="Filter payments by method">
+                <option value="all">All methods</option>
+                <option value="cod">Cash on Delivery</option>
+                <option value="upi">UPI / Demo UPI</option>
+              </select>
+            </div>
+            <span class="adm-card__sub" id="pay-summary-note">Real revenue excludes DEMO payments.</span>
+          </div>
+          <div class="adm-card adm-table-card">
+            <div class="adm-table-scroll">
+              <table class="adm-table">
+                <thead>
+                  <tr>
+                    <th>Ref / Code</th>
+                    <th>Type &amp; Customer</th>
+                    <th>Amount</th>
+                    <th>Method</th>
+                    <th>UTR Reference</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="payments-table-body"></tbody>
+              </table>
             </div>
           </div>
         </section>
@@ -541,6 +685,6 @@
   <script src="assets/js/menu-api.js"></script>
   <script src="assets/js/orders-api.js?v=20261231f"></script>
   <script src="assets/js/tiffin-api.js?v=20261231f"></script>
-  <script src="assets/js/admin.js?v=20261231f"></script>
+  <script src="assets/js/admin.js?v=20261231g"></script>
 </body>
 </html>

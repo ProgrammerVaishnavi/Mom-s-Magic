@@ -28,11 +28,55 @@
     });
   }
 
-  function mapDishRow(row) {
+  function mapDishRow(row, invRow) {
     const cats = Array.isArray(row.categories) && row.categories.length
       ? row.categories.filter(Boolean)
       : ["lunch"];
     const diet = row.diet_type === "nonveg" ? "nonveg" : "veg";
+    const isArchived = Boolean(row.is_archived);
+    const allowCustomisation = row.allow_customisation !== false;
+    const baseAvailable = Boolean(row.available) && !isArchived;
+
+    let dailyInventory = null;
+    let remainingQty = null;
+    let canOrder = baseAvailable;
+    let stockState = baseAvailable ? "available" : "unavailable";
+    let stockLabel = baseAvailable ? "Available" : "Unavailable";
+
+    if (invRow && invRow.status === "published") {
+      const prepared = Math.max(0, Number(invRow.prepared_qty) || 0);
+      const reserved = Math.max(0, Number(invRow.reserved_qty) || 0);
+      const remaining = Math.max(0, prepared - reserved);
+      dailyInventory = {
+        menuDate: invRow.menu_date,
+        preparedQty: prepared,
+        reservedQty: reserved,
+        remainingQty: remaining,
+        status: invRow.status
+      };
+      remainingQty = remaining;
+      if (!baseAvailable) {
+        canOrder = false;
+        stockState = "unavailable";
+        stockLabel = "Unavailable";
+      } else if (remaining <= 0) {
+        canOrder = false;
+        stockState = "soldout";
+        stockLabel = "Sold Out";
+      } else if (remaining === 1) {
+        canOrder = true;
+        stockState = "low";
+        stockLabel = "Only 1 left";
+      } else if (remaining === 2) {
+        canOrder = true;
+        stockState = "low";
+        stockLabel = "Only 2 left";
+      } else {
+        canOrder = true;
+        stockState = "available";
+        stockLabel = "Available";
+      }
+    }
 
     return {
       id: row.id,
@@ -45,7 +89,15 @@
       dietType: diet,
       cuisine: row.cuisine || "North Indian Home",
       mealType: row.meal_type || "Individual meal",
-      available: Boolean(row.available),
+      available: canOrder,
+      catalogAvailable: baseAvailable,
+      canOrder: canOrder,
+      isArchived: isArchived,
+      allowCustomisation: allowCustomisation,
+      dailyInventory: dailyInventory,
+      remainingQty: remainingQty,
+      stockState: stockState,
+      stockLabel: stockLabel,
       deliveryTime: row.delivery_time || "Within 1 hour",
       featured: Boolean(row.featured),
       imageQuery: row.image_query || row.name || "",
@@ -228,9 +280,15 @@
       throw new Error("Menu service is not configured yet.");
     }
 
-    const [dishesRes, addonsRes] = await Promise.all([
+    const todayIST = getTodayIST();
+    const [dishesRes, addonsRes, invRes] = await Promise.all([
       client.from("dishes").select("*").order("name", { ascending: true }),
-      client.from("addons").select("*").eq("available", true).order("sort_order", { ascending: true })
+      client.from("addons").select("*").eq("available", true).order("sort_order", { ascending: true }),
+      client
+        .from("daily_dish_inventory")
+        .select("menu_date, dish_id, prepared_qty, reserved_qty, status")
+        .eq("menu_date", todayIST)
+        .eq("status", "published")
     ]);
 
     if (dishesRes.error) {
@@ -240,7 +298,17 @@
       throw addonsRes.error;
     }
 
-    const dishes = (dishesRes.data || []).map(mapDishRow);
+    // Build lookup for today's published daily inventory (gracefully empty pre-013)
+    const invMap = {};
+    if (invRes && !invRes.error && Array.isArray(invRes.data)) {
+      invRes.data.forEach(function (row) {
+        invMap[row.dish_id] = row;
+      });
+    }
+
+    const dishes = (dishesRes.data || [])
+      .filter(function (row) { return !row.is_archived; })
+      .map(function (row) { return mapDishRow(row, invMap[row.id] || null); });
     const addonRows = addonsRes.data || [];
 
     return {

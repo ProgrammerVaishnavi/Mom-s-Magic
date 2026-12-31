@@ -12,9 +12,11 @@
   const TAB_TITLES = {
     overview: "Overview",
     orders: "Orders",
-    tiffin: "Tiffin Plans",
-    menu: "Menu",
-    "todays-menu": "Today's Menu",
+    tiffin: "Daily Tiffin",
+    menu: "Dish Catalogue",
+    inventory: "Daily Menu & Inventory",
+    "todays-menu": "Daily Tiffin Menu",
+    payments: "Payments",
     settings: "Settings"
   };
 
@@ -31,12 +33,10 @@
     { id: "breakfast", label: "Breakfast" },
     { id: "brunch", label: "Brunch" },
     { id: "lunch", label: "Lunch" },
-    { id: "dinner", label: "Dinner" },
-    { id: "evening-snacks", label: "Evening Snacks" },
     { id: "salads", label: "Salads" },
     { id: "fresh-fruits", label: "Fresh Fruits" },
-    { id: "beverages", label: "Beverages" },
-    { id: "extras", label: "Extras / Add-ons" }
+    { id: "evening-snacks", label: "Evening Snacks" },
+    { id: "dinner", label: "Dinner" }
   ];
 
   const CUISINES = [
@@ -65,12 +65,21 @@
   let adminEmail = "";
   let adminName = "Admin";
   let hasMigration006 = false;
+  let hasMigration013 = false;
   let hasStorageBucket = false;
 
   let allOrders = [];
   let allPlans = [];
   let allDishes = [];
   let allMenuRows = []; // All fetched daily_tiffin_menus for calendar dots + lookup
+  let invRows = []; // Selected IST date rows from daily_dish_inventory
+  let selectedInvDate = "";
+  let invCatFilter = "all";
+  let invStatusFilter = "all";
+  let invStockFilter = "all";
+  let showArchivedDishes = false;
+  let payFilterStatus = "all";
+  let payFilterMethod = "all";
 
   let searchQuery = "";
   let orderDateFilter = "all";
@@ -239,16 +248,66 @@
     return null;
   }
 
-  async function uploadImageFile(file, folder) {
+  function formatBytes(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  }
+
+  /**
+   * Client-side canvas compression for large mobile/camera photographs.
+   * Caps largest dimension at 1200px and outputs JPEG/WebP <= ~0.82 quality.
+   */
+  async function compressImageFile(file) {
+    if (!file || file.size <= 350 * 1024) return file;
+    return new Promise(function (resolve) {
+      const img = new Image();
+      const objUrl = URL.createObjectURL(file);
+      img.onload = function () {
+        URL.revokeObjectURL(objUrl);
+        const maxDim = 1200;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) { resolve(file); return; }
+        ctx.drawImage(img, 0, 0, w, h);
+        const outType = file.type === "image/webp" ? "image/webp" : "image/jpeg";
+        canvas.toBlob(function (blob) {
+          if (!blob || blob.size >= file.size) { resolve(file); return; }
+          const ext = outType === "image/webp" ? ".webp" : ".jpg";
+          const cleanName = String(file.name || "dish").replace(/\.[^.]+$/, "") + ext;
+          resolve(new File([blob], cleanName, { type: outType, lastModified: Date.now() }));
+        }, outType, 0.82);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(objUrl);
+        resolve(file);
+      };
+      img.src = objUrl;
+    });
+  }
+
+  async function uploadImageFile(file, folder, onProgress) {
+    if (onProgress) onProgress(25, "Validating & compressing photo...");
     const errMsg = validateImageFile(file);
     if (errMsg) throw new Error(errMsg);
+    const optimized = await compressImageFile(file);
+    if (onProgress) onProgress(60, "Uploading (" + formatBytes(optimized.size) + ")...");
 
-    const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+    const ext = optimized.type === "image/png" ? "png" : optimized.type === "image/webp" ? "webp" : "jpg";
     const safePath = folder + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
 
-    const { error } = await client.storage.from(STORAGE_BUCKET).upload(safePath, file, {
+    const { error } = await client.storage.from(STORAGE_BUCKET).upload(safePath, optimized, {
       cacheControl: "3600",
-      contentType: file.type,
+      contentType: optimized.type,
       upsert: false
     });
     if (error) {
@@ -257,6 +316,7 @@
       }
       throw error;
     }
+    if (onProgress) onProgress(100, "Upload complete!");
     const { data } = client.storage.from(STORAGE_BUCKET).getPublicUrl(safePath);
     return data.publicUrl;
   }
@@ -266,11 +326,21 @@
     let previewUrl = initialUrl || "";
     let selectedFile = null;
     let removed = false;
+    let sizeNote = "";
+    let progPct = 0;
+    let progText = "";
 
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = "image/jpeg,image/png,image/webp";
     fileInput.hidden = true;
+
+    // Mobile rear camera capture (falls back cleanly to file picker on laptops/desktops)
+    const camInput = document.createElement("input");
+    camInput.type = "file";
+    camInput.accept = "image/*";
+    camInput.setAttribute("capture", "environment");
+    camInput.hidden = true;
 
     const errLine = el("p", "adm-error");
     errLine.hidden = true;
@@ -284,22 +354,44 @@
         img.alt = "Uploaded food preview";
         box.appendChild(img);
       } else {
-        box.appendChild(el("p", "adm-uploader__hint", "JPG, PNG, or WebP · Max 5 MB"));
+        box.appendChild(el("p", "adm-uploader__hint", "JPEG, PNG, or WebP · Max 5 MB · Auto-compressed before upload"));
       }
+      if (sizeNote) box.appendChild(el("p", "adm-uploader__hint", sizeNote));
+
+      if (progPct > 0) {
+        const pWrap = el("div", "adm-upload-progress");
+        const pBar = el("div", "adm-upload-progress__bar");
+        pBar.style.width = progPct + "%";
+        pWrap.appendChild(pBar);
+        box.appendChild(pWrap);
+        if (progText) box.appendChild(el("p", "adm-uploader__hint", progText));
+      }
+
       const row = el("div", "adm-btn-row");
-      const pickBtn = el("button", "adm-btn adm-btn--outline adm-btn--sm", previewUrl ? "Change Image" : "Upload Image");
+      const camBtn = document.createElement("button");
+      camBtn.type = "button";
+      camBtn.className = "adm-btn adm-btn--primary adm-btn--sm";
+      camBtn.textContent = "Take Photo";
+      camBtn.addEventListener("click", function () { camInput.click(); });
+
+      const pickBtn = el("button", "adm-btn adm-btn--outline adm-btn--sm", previewUrl ? "Replace Photo" : "Upload from Gallery / PC");
       pickBtn.type = "button";
       pickBtn.addEventListener("click", function () { fileInput.click(); });
+      row.appendChild(camBtn);
       row.appendChild(pickBtn);
 
       if (previewUrl) {
-        const rmBtn = el("button", "adm-btn adm-btn--outline adm-btn--sm adm-btn--danger", "Remove");
+        const rmBtn = el("button", "adm-btn adm-btn--outline adm-btn--sm adm-btn--danger", "Remove Photo");
         rmBtn.type = "button";
         rmBtn.addEventListener("click", function () {
           previewUrl = "";
           selectedFile = null;
           removed = true;
+          sizeNote = "";
+          progPct = 0;
+          progText = "";
           fileInput.value = "";
+          camInput.value = "";
           render();
           if (onChange) onChange(getState());
         });
@@ -307,6 +399,7 @@
       }
       box.appendChild(row);
       box.appendChild(fileInput);
+      box.appendChild(camInput);
       box.appendChild(errLine);
     }
 
@@ -314,26 +407,41 @@
       return { file: selectedFile, previewUrl: previewUrl, removed: removed };
     }
 
-    fileInput.addEventListener("change", function () {
+    function setProgress(pct, txt) {
+      progPct = Math.max(0, Math.min(100, Number(pct) || 0));
+      progText = txt || "";
+      render();
+    }
+
+    async function handleChosenFile(f, inputEl) {
       errLine.hidden = true;
-      const f = fileInput.files && fileInput.files[0];
       if (!f) return;
       const msg = validateImageFile(f);
       if (msg) {
         errLine.textContent = msg;
         errLine.hidden = false;
-        fileInput.value = "";
+        inputEl.value = "";
         return;
       }
-      selectedFile = f;
+      const origSize = f.size;
+      const opt = await compressImageFile(f);
+      selectedFile = opt;
       removed = false;
-      previewUrl = URL.createObjectURL(f);
+      previewUrl = URL.createObjectURL(opt);
+      sizeNote = opt.size < origSize
+        ? "Ready: " + formatBytes(origSize) + " → " + formatBytes(opt.size) + " (compressed)"
+        : "Ready: " + formatBytes(opt.size);
+      progPct = 0;
+      progText = "";
       render();
       if (onChange) onChange(getState());
-    });
+    }
+
+    fileInput.addEventListener("change", function () { handleChosenFile(fileInput.files && fileInput.files[0], fileInput); });
+    camInput.addEventListener("change", function () { handleChosenFile(camInput.files && camInput.files[0], camInput); });
 
     render();
-    return { el: box, getState: getState };
+    return { el: box, getState: getState, setProgress: setProgress };
   }
 
   /* ------------------------------------------------------------------------
@@ -459,7 +567,9 @@
 
     $("nav-badge-orders").textContent = String(pending.length + awaitingVerifyOrders.length);
     $("nav-badge-tiffin").textContent = String(pendingPauses.length + awaitingVerifyPlans.length);
-    $("nav-badge-menu").textContent = String(allDishes.length);
+    $("nav-badge-menu").textContent = String(allDishes.filter(function (d) { return !d.is_archived; }).length);
+    if ($("nav-badge-inventory")) $("nav-badge-inventory").textContent = String(invRows.length);
+    if ($("nav-badge-payments")) $("nav-badge-payments").textContent = String(awaitingVerifyOrders.length + awaitingVerifyPlans.length);
     $("nav-badge-today").textContent = todaySlots.length + "/6";
     $("pause-count-badge").textContent = String(pendingPauses.length);
 
@@ -1177,13 +1287,15 @@
      ------------------------------------------------------------------------ */
   function renderMenuGrid() {
     const filtered = allDishes.filter(function (d) {
+      if (!showArchivedDishes && d.is_archived) return false;
       if (menuCatFilter !== "all") {
         const cats = Array.isArray(d.categories) ? d.categories : [];
         if (!cats.includes(menuCatFilter)) return false;
       }
-      return matchesQ([d.name, d.description, d.cuisine, d.meal_type, d.id]);
+      return matchesQ([d.name, d.description, d.cuisine, d.meal_type, d.id, d.serving_size, d.prep_time]);
     });
-    $("menu-count-note").textContent = filtered.length + " dish" + (filtered.length === 1 ? "" : "es");
+    $("menu-count-note").textContent = filtered.length + " dish" + (filtered.length === 1 ? "" : "es") +
+      (showArchivedDishes ? " (including archived)" : "");
     const grid = $("menu-grid"); grid.innerHTML = "";
     if (filtered.length === 0) {
       renderEmpty(grid, "No dishes found", "Switch categories or click + Add New Dish.");
@@ -1195,7 +1307,9 @@
       const url = getDishPhotoUrl(d);
       if (url) media.appendChild(buildImgOrFallback(url, d.name));
       else media.appendChild(el("span", "adm-food-card__letter", (d.name || "M").charAt(0).toUpperCase()));
-      const av = el("span", "adm-badge adm-food-card__avail " + (d.available ? "adm-badge--sage" : "adm-badge--danger"), d.available ? "Available" : "Sold out");
+      const avText = d.is_archived ? "Archived" : (d.available ? "Active" : "Inactive");
+      const avCls = d.is_archived ? "adm-badge--amber" : (d.available ? "adm-badge--sage" : "adm-badge--danger");
+      const av = el("span", "adm-badge adm-food-card__avail " + avCls, avText);
       const dt = el("span", "adm-badge adm-food-card__diet " + (d.diet_type === "veg" ? "adm-badge--sage" : "adm-badge--danger"), d.diet_type === "veg" ? "Veg" : "Non-Veg");
       media.appendChild(av); media.appendChild(dt);
       card.appendChild(media);
@@ -1210,73 +1324,86 @@
       meta.appendChild(el("span", "adm-badge", (d.categories || []).join(", ") || "lunch"));
       if (d.prep_time) meta.appendChild(el("span", "adm-badge", d.prep_time));
       if (d.serving_size) meta.appendChild(el("span", "adm-badge", d.serving_size));
+      if (d.allow_customisation === false) meta.appendChild(el("span", "adm-badge", "No add-ons"));
       body.appendChild(meta);
 
       const foot = el("div", "adm-food-card__foot");
-      const tog = el("button", "adm-btn adm-btn--outline adm-btn--sm", d.available ? "Mark Sold Out" : "Mark Available");
+      const tog = el("button", "adm-btn adm-btn--outline adm-btn--sm", d.available ? "Deactivate" : "Activate");
       tog.type = "button";
+      tog.disabled = Boolean(d.is_archived);
       tog.addEventListener("click", async function () {
         const next = !d.available;
         const { error } = await client.from("dishes").update({ available: next }).eq("id", d.id);
         if (error) { showToast(error.message || "Update failed", true); return; }
         d.available = next; renderMenuGrid();
-        showToast(d.name + (next ? " marked Available" : " marked Sold out"));
+        showToast(d.name + (next ? " activated" : " deactivated"));
       });
       const rBtns = el("div", "adm-btn-row");
+      const dupB = el("button", "adm-btn adm-btn--outline adm-btn--sm", "Duplicate"); dupB.type = "button";
+      dupB.addEventListener("click", function () { openDishModal(d, true); });
       const editB = el("button", "adm-btn adm-btn--primary adm-btn--sm", "Edit"); editB.type = "button";
-      editB.addEventListener("click", function () { openDishModal(d); });
-      const delB = el("button", "adm-btn adm-btn--outline adm-btn--sm adm-btn--danger", "Delete"); delB.type = "button";
-      delB.addEventListener("click", function () {
+      editB.addEventListener("click", function () { openDishModal(d, false); });
+      const archB = el("button", "adm-btn adm-btn--outline adm-btn--sm adm-btn--danger", d.is_archived ? "Restore" : "Archive"); archB.type = "button";
+      archB.addEventListener("click", function () {
+        if (!hasMigration013) {
+          showToast("Apply migration 013 to enable safe dish archiving.", true);
+          return;
+        }
+        const nextArch = !d.is_archived;
         openConfirm({
-          title: "Delete " + d.name + "?",
-          message: "This removes the dish from the live customer menu.",
-          okLabel: "Delete Dish",
+          title: (nextArch ? "Archive " : "Restore ") + d.name + "?",
+          message: nextArch
+            ? "Archiving hides this dish from customers and new daily menus while keeping all historical orders intact."
+            : "Restoring makes this dish visible in the catalogue again.",
+          okLabel: nextArch ? "Archive Dish" : "Restore Dish",
           onConfirm: async function () {
             closeConfirm();
-            const { error } = await client.from("dishes").delete().eq("id", d.id);
-            if (error) { showToast(error.message || "Delete failed", true); return; }
-            allDishes = allDishes.filter(function (x) { return x.id !== d.id; });
-            renderOverviewAndNotifs(); renderMenuGrid();
-            showToast("Deleted " + d.name);
+            const patch = nextArch ? { is_archived: true, available: false } : { is_archived: false };
+            const { error } = await client.from("dishes").update(patch).eq("id", d.id);
+            if (error) { showToast(error.message || "Action failed", true); return; }
+            Object.assign(d, patch);
+            renderOverviewAndNotifs(); renderMenuGrid(); renderInventory();
+            showToast(d.name + (nextArch ? " archived safely" : " restored"));
           }
         });
       });
-      rBtns.appendChild(editB); rBtns.appendChild(delB);
+      rBtns.appendChild(dupB); rBtns.appendChild(editB); rBtns.appendChild(archB);
       foot.appendChild(tog); foot.appendChild(rBtns);
       body.appendChild(foot); card.appendChild(body); grid.appendChild(card);
     });
   }
 
-  function openDishModal(existing) {
-    const isEdit = Boolean(existing);
-    $("dish-modal-title").textContent = isEdit ? "Edit Dish" : "Add New Dish";
+  function openDishModal(existing, asDuplicate) {
+    const isDup = Boolean(existing && asDuplicate);
+    const isEdit = Boolean(existing && !asDuplicate);
+    $("dish-modal-title").textContent = isDup ? "Duplicate Dish" : (isEdit ? "Edit Dish" : "Add New Dish");
     const body = $("dish-modal-body"); body.innerHTML = "";
     const form = document.createElement("form"); form.setAttribute("novalidate", "");
-    const uploader = createImageUploader(isEdit ? getDishPhotoUrl(existing) : "");
+    const uploader = createImageUploader(existing ? getDishPhotoUrl(existing) : "");
 
     const g = el("div", "adm-form-grid");
     function field(lbl, node, full) {
       const w = el("div", full ? "adm-span-full" : "");
       w.appendChild(el("label", "adm-label", lbl)); w.appendChild(node); g.appendChild(w); return node;
     }
-    const nameIn = field("Dish Name *", Object.assign(el("input", "adm-input"), { type: "text", value: isEdit ? existing.name : "" }));
-    const priceIn = field("Price (₹) *", Object.assign(el("input", "adm-input"), { type: "number", min: "0", value: isEdit ? String(existing.price) : "100" }));
+    const nameIn = field("Dish Name *", Object.assign(el("input", "adm-input"), { type: "text", value: existing ? (isDup ? existing.name + " (Copy)" : existing.name) : "" }));
+    const priceIn = field("Selling Price (₹) *", Object.assign(el("input", "adm-input"), { type: "number", min: "0", value: existing ? String(existing.price) : "100" }));
     const dietSel = field("Food Type", el("select", "adm-select"));
-    [["veg", "Pure Veg"], ["nonveg", "Non-Veg"]].forEach(function (p) { const o = new Option(p[1], p[0]); if ((isEdit ? existing.diet_type : "veg") === p[0]) o.selected = true; dietSel.appendChild(o); });
+    [["veg", "Pure Veg"], ["nonveg", "Non-Veg"]].forEach(function (p) { const o = new Option(p[1], p[0]); if ((existing ? existing.diet_type : "veg") === p[0]) o.selected = true; dietSel.appendChild(o); });
     const cuisineSel = field("Cuisine", el("select", "adm-select"));
-    CUISINES.forEach(function (c) { const o = new Option(c, c); if ((isEdit ? existing.cuisine : CUISINES[0]) === c) o.selected = true; cuisineSel.appendChild(o); });
+    CUISINES.forEach(function (c) { const o = new Option(c, c); if ((existing ? existing.cuisine : CUISINES[0]) === c) o.selected = true; cuisineSel.appendChild(o); });
     const mealTypeSel = field("Meal Type", el("select", "adm-select"));
-    MEAL_TYPES.forEach(function (m) { const o = new Option(m, m); if ((isEdit ? existing.meal_type : MEAL_TYPES[0]) === m) o.selected = true; mealTypeSel.appendChild(o); });
-    const deliveryIn = field("Delivery Time", Object.assign(el("input", "adm-input"), { type: "text", placeholder: "e.g. Within 30 min", value: isEdit ? (existing.delivery_time || "Within 1 hour") : "Within 1 hour" }));
-    const prepIn = field("Preparation Time", Object.assign(el("input", "adm-input"), { type: "text", placeholder: "e.g. 25 mins", value: isEdit ? (existing.prep_time || "") : "" }));
-    const serveIn = field("Serving Size", Object.assign(el("input", "adm-input"), { type: "text", placeholder: "e.g. 1 plate / 2 pcs", value: isEdit ? (existing.serving_size || "") : "" }));
-    const descIn = field("Description", Object.assign(el("textarea", "adm-textarea"), { value: isEdit ? (existing.description || "") : "" }), true);
-    field("Food Photograph (Device Upload)", uploader.el, true);
+    MEAL_TYPES.forEach(function (m) { const o = new Option(m, m); if ((existing ? existing.meal_type : MEAL_TYPES[0]) === m) o.selected = true; mealTypeSel.appendChild(o); });
+    const deliveryIn = field("Delivery Time", Object.assign(el("input", "adm-input"), { type: "text", placeholder: "e.g. Within 30 min", value: existing ? (existing.delivery_time || "Within 1 hour") : "Within 1 hour" }));
+    const prepIn = field("Preparation Time", Object.assign(el("input", "adm-input"), { type: "text", placeholder: "e.g. 25 mins", value: existing ? (existing.prep_time || "") : "" }));
+    const serveIn = field("Serving Size", Object.assign(el("input", "adm-input"), { type: "text", placeholder: "e.g. 12 momos per plate", value: existing ? (existing.serving_size || "") : "" }));
+    const descIn = field("Description", Object.assign(el("textarea", "adm-textarea"), { value: existing ? (existing.description || "") : "" }), true);
+    field("Product Photograph (Camera / Upload)", uploader.el, true);
 
     const catWrap = el("div", "adm-span-full");
     catWrap.appendChild(el("span", "adm-label", "Categories"));
     const catRow = el("div", "adm-btn-row");
-    const chosenExisting = isEdit && Array.isArray(existing.categories) ? existing.categories : ["lunch"];
+    const chosenExisting = existing && Array.isArray(existing.categories) ? existing.categories : ["lunch"];
     const catChecks = DISH_CATEGORIES.map(function (c) {
       const lbl = el("label", "adm-check");
       const cb = document.createElement("input"); cb.type = "checkbox"; cb.value = c.id; cb.checked = chosenExisting.includes(c.id);
@@ -1285,18 +1412,20 @@
     catWrap.appendChild(catRow); g.appendChild(catWrap);
 
     const flagRow = el("div", "adm-btn-row adm-span-full");
-    const availCb = document.createElement("input"); availCb.type = "checkbox"; availCb.checked = isEdit ? Boolean(existing.available) : true;
-    const availL = el("label", "adm-check"); availL.appendChild(availCb); availL.appendChild(el("span", "", "Available now"));
-    const featCb = document.createElement("input"); featCb.type = "checkbox"; featCb.checked = isEdit ? Boolean(existing.featured) : false;
+    const availCb = document.createElement("input"); availCb.type = "checkbox"; availCb.checked = existing ? Boolean(existing.available) : true;
+    const availL = el("label", "adm-check"); availL.appendChild(availCb); availL.appendChild(el("span", "", "Active / Available"));
+    const featCb = document.createElement("input"); featCb.type = "checkbox"; featCb.checked = existing ? Boolean(existing.featured) : false;
     const featL = el("label", "adm-check"); featL.appendChild(featCb); featL.appendChild(el("span", "", "Featured"));
-    flagRow.appendChild(availL); flagRow.appendChild(featL); g.appendChild(flagRow);
+    const custCb = document.createElement("input"); custCb.type = "checkbox"; custCb.checked = existing ? (existing.allow_customisation !== false) : true;
+    const custL = el("label", "adm-check"); custL.appendChild(custCb); custL.appendChild(el("span", "", "Allow customisations & add-ons"));
+    flagRow.appendChild(availL); flagRow.appendChild(featL); flagRow.appendChild(custL); g.appendChild(flagRow);
     form.appendChild(g);
 
     const errBox = el("p", "adm-error"); errBox.hidden = true; errBox.style.marginTop = "0.7rem";
     form.appendChild(errBox);
 
     const actions = el("div", "adm-btn-row adm-btn-row--end"); actions.style.marginTop = "1rem";
-    const saveB = el("button", "adm-btn adm-btn--primary", isEdit ? "Save Changes" : "Add Dish");
+    const saveB = el("button", "adm-btn adm-btn--primary", isEdit ? "Save Changes" : (isDup ? "Create Duplicate" : "Add Dish"));
     saveB.type = "submit"; actions.appendChild(saveB); form.appendChild(actions);
 
     form.addEventListener("submit", async function (e) {
@@ -1311,15 +1440,20 @@
       saveB.disabled = true; saveB.textContent = "Saving...";
       try {
         const upState = uploader.getState();
-        let finalImgPath = isEdit ? (existing.image_path || null) : null;
+        let finalImgPath = existing ? (existing.image_path || null) : null;
         if (upState.removed) finalImgPath = null;
         if (upState.file) {
-          saveB.textContent = "Uploading image...";
-          finalImgPath = await uploadImageFile(upState.file, "dishes");
+          saveB.textContent = "Uploading photo...";
+          finalImgPath = await uploadImageFile(upState.file, "dishes", uploader.setProgress);
         }
 
+        const baseSlug = slugify(nameVal) || "dish";
+        const newId = allDishes.some(function (x) { return x.id === baseSlug; })
+          ? baseSlug + "-" + Date.now().toString(36).slice(-4)
+          : baseSlug;
+
         const payload = {
-          id: isEdit ? existing.id : (slugify(nameVal) || "dish-" + Date.now()),
+          id: isEdit ? existing.id : newId,
           name: nameVal, description: descIn.value.trim(), price: priceVal,
           diet_type: dietSel.value, cuisine: cuisineSel.value,
           meal_type: mealTypeSel.value || MEAL_TYPES[0],
@@ -1331,22 +1465,299 @@
           payload.prep_time = prepIn.value.trim() || null;
           payload.serving_size = serveIn.value.trim() || null;
         }
+        if (hasMigration013) {
+          payload.allow_customisation = custCb.checked;
+        }
         const res = isEdit
           ? await client.from("dishes").update(payload).eq("id", existing.id).select().single()
           : await client.from("dishes").insert(payload).select().single();
         if (res.error) throw res.error;
         await loadAllData(false);
         $("dish-modal-backdrop").hidden = true;
-        showToast(isEdit ? "Dish updated" : "Dish added");
+        showToast(isEdit ? "Dish updated" : (isDup ? "Dish duplicated" : "Dish added"));
       } catch (err) {
         errBox.textContent = err.message || "Could not save dish.";
-        errBox.hidden = false; saveB.disabled = false; saveB.textContent = isEdit ? "Save Changes" : "Add Dish";
+        errBox.hidden = false; saveB.disabled = false; saveB.textContent = isEdit ? "Save Changes" : (isDup ? "Create Duplicate" : "Add Dish");
       }
     });
 
     body.appendChild(form);
     $("dish-modal-backdrop").hidden = false;
     nameIn.focus();
+  }
+
+  /* ------------------------------------------------------------------------
+     4B. DAILY MENU & INVENTORY (DATE-BASED SELLABLE PORTIONS, IST)
+     ------------------------------------------------------------------------ */
+  async function loadInventoryForDate(dateISO) {
+    if (!hasMigration013 || !dateISO) {
+      invRows = [];
+      renderInventory();
+      return;
+    }
+    const { data, error } = await client
+      .from("daily_dish_inventory")
+      .select("id, menu_date, dish_id, prepared_qty, reserved_qty, status, notes, updated_at")
+      .eq("menu_date", dateISO)
+      .order("dish_id", { ascending: true });
+    if (error) {
+      showToast(error.message || "Could not load daily inventory.", true);
+      invRows = [];
+    } else {
+      invRows = data || [];
+    }
+    renderInventory();
+    renderOverviewAndNotifs();
+  }
+
+  function populateInvAddDishSelect() {
+    const sel = $("inv-add-dish-select");
+    if (!sel) return;
+    sel.innerHTML = "";
+    const existingIds = new Set(invRows.map(function (r) { return r.dish_id; }));
+    const availableDishes = allDishes.filter(function (d) { return !d.is_archived && !existingIds.has(d.id); });
+    if (availableDishes.length === 0) {
+      sel.appendChild(new Option("All active catalogue dishes are already added", ""));
+      sel.disabled = true;
+      return;
+    }
+    sel.disabled = false;
+    availableDishes.forEach(function (d) {
+      sel.appendChild(new Option(d.name + " (" + formatINR(d.price) + (d.serving_size ? " · " + d.serving_size : "") + ")", d.id));
+    });
+  }
+
+  async function saveInvRow(dishId, preparedQty, status, notes) {
+    const { data, error } = await client.rpc("adjust_daily_dish_stock", {
+      p_menu_date: selectedInvDate,
+      p_dish_id: dishId,
+      p_prepared_qty: Math.round(Number(preparedQty)),
+      p_status: status || null,
+      p_notes: notes !== undefined ? notes : null
+    });
+    if (error) {
+      showToast(error.message || "Could not update stock.", true);
+      return false;
+    }
+    await loadInventoryForDate(selectedInvDate);
+    return true;
+  }
+
+  function renderInventory() {
+    const tb = $("inv-table-body");
+    const mc = $("inv-mobile-cards");
+    if (!tb || !mc) return;
+    populateInvAddDishSelect();
+
+    if ($("inv-date-input") && selectedInvDate) $("inv-date-input").value = selectedInvDate;
+
+    const dishMap = {};
+    allDishes.forEach(function (d) { dishMap[d.id] = d; });
+
+    // Real stats across ALL rows for selected date
+    let activeCount = 0, totalPrep = 0, totalRes = 0, lowCount = 0, soldOutCount = 0;
+    invRows.forEach(function (r) {
+      const rem = Math.max(0, (Number(r.prepared_qty) || 0) - (Number(r.reserved_qty) || 0));
+      totalPrep += Number(r.prepared_qty) || 0;
+      totalRes += Number(r.reserved_qty) || 0;
+      if (r.status === "published") {
+        activeCount++;
+        if (rem === 0) soldOutCount++;
+        else if (rem <= 2) lowCount++;
+      }
+    });
+    $("inv-kpi-active").textContent = String(activeCount);
+    $("inv-kpi-prepared").textContent = String(totalPrep);
+    $("inv-kpi-reserved").textContent = String(totalRes);
+    $("inv-kpi-remaining").textContent = String(Math.max(0, totalPrep - totalRes));
+    $("inv-kpi-low").textContent = String(lowCount);
+    $("inv-kpi-soldout").textContent = String(soldOutCount);
+
+    tb.innerHTML = "";
+    mc.innerHTML = "";
+
+    if (!hasMigration013) {
+      const tr = el("tr"); const td = el("td"); td.colSpan = 8;
+      renderEmpty(td, "Migration 013 required", "Apply supabase/proposals/013_daily_dish_inventory_proposal.sql in Supabase SQL Editor to activate Daily Menu & Inventory.");
+      tr.appendChild(td); tb.appendChild(tr);
+      renderEmpty(mc, "Migration 013 required", "Apply migration 013 in Supabase SQL Editor.");
+      return;
+    }
+
+    const filtered = invRows.filter(function (r) {
+      const d = dishMap[r.dish_id] || { name: r.dish_id, categories: [] };
+      const rem = Math.max(0, (Number(r.prepared_qty) || 0) - (Number(r.reserved_qty) || 0));
+      if (invCatFilter !== "all" && !(d.categories || []).includes(invCatFilter)) return false;
+      if (invStatusFilter !== "all" && r.status !== invStatusFilter) return false;
+      if (invStockFilter === "available" && rem <= 2) return false;
+      if (invStockFilter === "low" && (rem === 0 || rem > 2)) return false;
+      if (invStockFilter === "soldout" && rem > 0) return false;
+      return matchesQ([d.name, r.dish_id, (d.categories || []).join(" ")]);
+    });
+
+    if (filtered.length === 0) {
+      const tr = el("tr"); const td = el("td"); td.colSpan = 8;
+      renderEmpty(td, "No dishes in menu for " + fmtDate(selectedInvDate), "Add a dish above or click Copy Previous Day.");
+      tr.appendChild(td); tb.appendChild(tr);
+      renderEmpty(mc, "No dishes in menu for " + fmtDate(selectedInvDate), "Add a dish above or click Copy Previous Day.");
+      return;
+    }
+
+    filtered.forEach(function (r) {
+      const d = dishMap[r.dish_id] || { id: r.dish_id, name: r.dish_id, price: 0, categories: [], serving_size: "" };
+      const prep = Number(r.prepared_qty) || 0;
+      const resv = Number(r.reserved_qty) || 0;
+      const rem = Math.max(0, prep - resv);
+      const pct = prep > 0 ? Math.round((rem / prep) * 100) : 0;
+      const barCls = rem === 0 ? "adm-stock-bar__fill--out" : rem <= 2 ? "adm-stock-bar__fill--low" : "";
+      const stCls = r.status === "published" ? (rem === 0 ? "adm-stock-badge--out" : rem <= 2 ? "adm-stock-badge--low" : "adm-badge--sage") : statusBadgeClass(r.status);
+      const stText = r.status === "published" ? (rem === 0 ? "Sold Out" : rem <= 2 ? "Only " + rem + " left" : "Published") : r.status;
+
+      // Desktop table row
+      const tr = el("tr");
+      const cDish = el("td");
+      const dCell = el("div", "adm-inv-dish-cell");
+      const thumb = el("span", "adm-inv-thumb");
+      const pUrl = getDishPhotoUrl(d);
+      if (pUrl) thumb.appendChild(buildImgOrFallback(pUrl, d.name));
+      else thumb.textContent = (d.name || "M").charAt(0).toUpperCase();
+      dCell.appendChild(thumb);
+      const nameWrap = el("div");
+      nameWrap.appendChild(el("strong", "", d.name));
+      if (d.serving_size) nameWrap.appendChild(el("div", "adm-card__sub", d.serving_size));
+      dCell.appendChild(nameWrap);
+      cDish.appendChild(dCell);
+
+      const cCat = el("td", "", (d.categories || []).join(", ") || "—");
+      const cPrice = el("td");
+      cPrice.appendChild(el("strong", "", formatINR(d.price)));
+      const cPrep = el("td", "", String(prep));
+      const cRes = el("td", "", String(resv));
+      const cRem = el("td");
+      cRem.appendChild(el("strong", "", String(rem)));
+      const bar = el("div", "adm-stock-bar");
+      const fill = el("div", "adm-stock-bar__fill " + barCls);
+      fill.style.width = pct + "%";
+      bar.appendChild(fill);
+      cRem.appendChild(bar);
+
+      const cStat = el("td");
+      cStat.appendChild(el("span", "adm-badge " + stCls, stText));
+
+      const cAct = el("td");
+      const ctrl = el("div", "adm-inv-inline-ctrl");
+      const qIn = Object.assign(el("input", "adm-input adm-inv-qty-input"), { type: "number", min: String(resv), value: String(prep) });
+      const saveQ = el("button", "adm-btn adm-btn--primary adm-btn--sm", "Save"); saveQ.type = "button";
+      saveQ.addEventListener("click", async function () {
+        const nextVal = Math.round(Number(qIn.value));
+        if (isNaN(nextVal) || nextVal < resv) { showToast("Cannot set below reserved (" + resv + ").", true); return; }
+        const ok = await saveInvRow(r.dish_id, nextVal, r.status);
+        if (ok) showToast(d.name + " stock set to " + nextVal);
+      });
+      const plus5 = el("button", "adm-btn adm-btn--outline adm-btn--sm", "+5"); plus5.type = "button";
+      plus5.addEventListener("click", async function () {
+        const ok = await saveInvRow(r.dish_id, prep + 5, r.status);
+        if (ok) showToast(d.name + " increased to " + (prep + 5));
+      });
+      const togPub = el("button", "adm-btn adm-btn--outline adm-btn--sm", r.status === "published" ? "Unavailable" : "Publish");
+      togPub.type = "button";
+      togPub.addEventListener("click", async function () {
+        const nextSt = r.status === "published" ? "unavailable" : "published";
+        const ok = await saveInvRow(r.dish_id, prep, nextSt);
+        if (ok) showToast(d.name + " marked " + nextSt);
+      });
+      ctrl.appendChild(qIn); ctrl.appendChild(saveQ); ctrl.appendChild(plus5); ctrl.appendChild(togPub);
+      cAct.appendChild(ctrl);
+
+      tr.appendChild(cDish); tr.appendChild(cCat); tr.appendChild(cPrice);
+      tr.appendChild(cPrep); tr.appendChild(cRes); tr.appendChild(cRem); tr.appendChild(cStat); tr.appendChild(cAct);
+      tb.appendChild(tr);
+
+      // Mobile card
+      const mCard = el("article", "adm-card");
+      const mTop = el("div", "adm-inv-dish-cell");
+      const mThumb = el("span", "adm-inv-thumb");
+      if (pUrl) mThumb.appendChild(buildImgOrFallback(pUrl, d.name));
+      else mThumb.textContent = (d.name || "M").charAt(0).toUpperCase();
+      mTop.appendChild(mThumb);
+      const mInfo = el("div");
+      mInfo.appendChild(el("strong", "", d.name + " · " + formatINR(d.price)));
+      mInfo.appendChild(el("div", "adm-card__sub", "Prepared: " + prep + " · Ordered: " + resv + " · Left: " + rem));
+      mTop.appendChild(mInfo);
+      mCard.appendChild(mTop);
+      const mBar = el("div", "adm-stock-bar"); mBar.style.margin = "0.5rem 0";
+      const mFill = el("div", "adm-stock-bar__fill " + barCls); mFill.style.width = pct + "%";
+      mBar.appendChild(mFill);
+      mCard.appendChild(mBar);
+      const mFoot = el("div", "adm-inv-inline-ctrl");
+      mFoot.appendChild(el("span", "adm-badge " + stCls, stText));
+      const mPlus = el("button", "adm-btn adm-btn--outline adm-btn--sm", "+5 Stock"); mPlus.type = "button";
+      mPlus.addEventListener("click", async function () { await saveInvRow(r.dish_id, prep + 5, r.status); });
+      const mTog = el("button", "adm-btn adm-btn--primary adm-btn--sm", r.status === "published" ? "Mark Unavailable" : "Publish"); mTog.type = "button";
+      mTog.addEventListener("click", async function () { await saveInvRow(r.dish_id, prep, r.status === "published" ? "unavailable" : "published"); });
+      mFoot.appendChild(mPlus); mFoot.appendChild(mTog);
+      mCard.appendChild(mFoot);
+      mc.appendChild(mCard);
+    });
+  }
+
+  /* ------------------------------------------------------------------------
+     5B. DEDICATED PAYMENTS VERIFICATION QUEUE
+     ------------------------------------------------------------------------ */
+  function renderPayments() {
+    const tb = $("payments-table-body");
+    if (!tb) return;
+    tb.innerHTML = "";
+    const unified = [];
+    allOrders.forEach(function (o) {
+      unified.push({ kind: "order", ref: o.order_code, cust: o.customer_name || o.customer_email, amt: o.total_amount, method: o.payment_method || "cod", status: o.payment_status || "pending", utr: o.upi_reference || "", isDemo: Boolean(o.is_demo_payment), rec: o });
+    });
+    allPlans.forEach(function (p) {
+      unified.push({ kind: "tiffin", ref: p.plan_code, cust: p.customer_name || p.customer_email, amt: p.total_price, method: p.payment_method || "cod", status: p.payment_status || "pending", utr: p.upi_reference || "", isDemo: Boolean(p.is_demo_payment), rec: p });
+    });
+
+    const filtered = unified.filter(function (row) {
+      if (payFilterStatus !== "all" && row.status !== payFilterStatus) return false;
+      if (payFilterMethod !== "all" && row.method !== payFilterMethod) return false;
+      return matchesQ([row.ref, row.cust, row.utr, row.method, row.status]);
+    });
+
+    const realPaidSum = unified.filter(function (x) { return x.status === "paid" && !x.isDemo; }).reduce(function (s, x) { return s + (Number(x.amt) || 0); }, 0);
+    const demoSum = unified.filter(function (x) { return x.isDemo; }).reduce(function (s, x) { return s + (Number(x.amt) || 0); }, 0);
+    if ($("pay-summary-note")) {
+      $("pay-summary-note").textContent = "Verified real paid: " + formatINR(realPaidSum) + (demoSum > 0 ? " · Demo transactions excluded: " + formatINR(demoSum) : "");
+    }
+
+    if (filtered.length === 0) {
+      const tr = el("tr"); const td = el("td"); td.colSpan = 7;
+      renderEmpty(td, "No payment records match", "Adjust status or method filters above.");
+      tr.appendChild(td); tb.appendChild(tr);
+      return;
+    }
+
+    filtered.forEach(function (row) {
+      const tr = el("tr");
+      tr.appendChild(el("td", "", row.ref || "—"));
+      const c2 = el("td");
+      c2.appendChild(el("strong", "", row.cust || "Customer"));
+      c2.appendChild(el("div", "adm-card__sub", row.kind === "order" ? "Food Order" : "Daily Tiffin"));
+      tr.appendChild(c2);
+      tr.appendChild(el("td", "", formatINR(row.amt)));
+      tr.appendChild(el("td", "", payMethodShort(row.rec)));
+      tr.appendChild(el("td", "", row.utr || "—"));
+      const c6 = el("td"); c6.appendChild(el("span", "adm-badge " + statusBadgeClass(row.status), payStatusShort(row.status)));
+      tr.appendChild(c6);
+      const c7 = el("td");
+      const openBtn = el("button", "adm-btn adm-btn--outline adm-btn--sm", "Review");
+      openBtn.type = "button";
+      openBtn.addEventListener("click", function () {
+        if (row.kind === "order") openOrderDrawer(row.rec);
+        else openTiffinDrawer(row.rec);
+      });
+      c7.appendChild(openBtn);
+      tr.appendChild(c7);
+      tb.appendChild(tr);
+    });
   }
 
   /* ------------------------------------------------------------------------
@@ -1421,6 +1832,25 @@
       const initImg = (ex && ex.image_url) || (typeof IMAGES === "object" && IMAGES && IMAGES[slotDef.imgKey]) || "";
       const uploader = createImageUploader(initImg, updatePreview);
       const upWrap = el("div", "adm-span-full"); upWrap.appendChild(el("label", "adm-label", "Meal Photograph")); upWrap.appendChild(uploader.el); g.appendChild(upWrap);
+
+      // Quick helper: reuse a Dish Catalogue item name (does NOT link inventory tables!)
+      const catPickWrap = el("div", "adm-span-full");
+      const catPickRow = el("div", "adm-inv-inline-ctrl");
+      const catPickSel = el("select", "adm-select adm-w-auto");
+      catPickSel.appendChild(new Option("Quick-fill item from Dish Catalogue...", ""));
+      allDishes.filter(function (d) { return !d.is_archived; }).forEach(function (d) {
+        catPickSel.appendChild(new Option(d.name + (d.serving_size ? " (" + d.serving_size + ")" : ""), d.id));
+      });
+      const catPickBtn = el("button", "adm-btn adm-btn--outline adm-btn--sm", "Add Item"); catPickBtn.type = "button";
+      catPickBtn.addEventListener("click", function () {
+        const chosen = allDishes.find(function (d) { return d.id === catPickSel.value; });
+        if (!chosen) return;
+        items.push({ name: chosen.name, quantity: chosen.serving_size || "1 portion" });
+        renderItems(); updatePreview();
+      });
+      catPickRow.appendChild(catPickSel); catPickRow.appendChild(catPickBtn);
+      catPickWrap.appendChild(catPickRow);
+      g.appendChild(catPickWrap);
 
       const itemsWrap = el("div", "adm-span-full");
       itemsWrap.appendChild(el("label", "adm-label", "Food Items & Serving Size"));
@@ -1583,6 +2013,8 @@
   async function detectCapabilities() {
     const colProbe = await client.from("dishes").select("prep_time, serving_size").limit(1);
     hasMigration006 = !colProbe.error;
+    const invProbe = await client.from("daily_dish_inventory").select("id").limit(1);
+    hasMigration013 = !invProbe.error;
     // storage.from(...).list() returns 200 [] even when missing, and storage.buckets RLS
     // can make getBucket() return 404 NoSuchBucket even to authenticated admins on hosted Supabase.
     // Try getBucket() first; if it errors, probe the public object endpoint (NoSuchKey = bucket exists).
@@ -1667,6 +2099,7 @@
   async function loadAllData(showSkel) {
     const today = getTodayIST();
     if (!selectedMenuDate) selectedMenuDate = today;
+    if (!selectedInvDate) selectedInvDate = today;
     $("topbar-date").textContent = fmtDate(today) + " (IST)";
     if (showSkel) $("admin-skeleton").hidden = false;
     $("refresh-btn").classList.add("is-spinning");
@@ -1688,10 +2121,13 @@
       allDishes = dRes.data || [];
       allMenuRows = mRes.data || [];
 
+      if (hasMigration013) await loadInventoryForDate(selectedInvDate);
       renderOverviewAndNotifs();
       renderOrdersKanban();
       renderTiffin();
       renderMenuGrid();
+      renderInventory();
+      renderPayments();
       renderCalendar();
       renderDailySlots();
       renderSettings();
@@ -1759,7 +2195,51 @@
   $("notif-popover").addEventListener("click", function (e) { e.stopPropagation(); });
   $("profile-popover").addEventListener("click", function (e) { e.stopPropagation(); });
 
-  $("global-search").addEventListener("input", function () { searchQuery = $("global-search").value; renderOrdersKanban(); renderTiffin(); renderMenuGrid(); });
+  $("global-search").addEventListener("input", function () {
+    searchQuery = $("global-search").value;
+    renderOrdersKanban(); renderTiffin(); renderMenuGrid(); renderInventory(); renderPayments();
+  });
+  if ($("menu-show-archived")) $("menu-show-archived").addEventListener("change", function () { showArchivedDishes = this.checked; renderMenuGrid(); });
+  if ($("inv-date-input")) $("inv-date-input").addEventListener("change", function () { if (this.value) { selectedInvDate = this.value; loadInventoryForDate(selectedInvDate); } });
+  if ($("inv-cat-filter")) $("inv-cat-filter").addEventListener("change", function () { invCatFilter = this.value; renderInventory(); });
+  if ($("inv-status-filter")) $("inv-status-filter").addEventListener("change", function () { invStatusFilter = this.value; renderInventory(); });
+  if ($("inv-stock-filter")) $("inv-stock-filter").addEventListener("change", function () { invStockFilter = this.value; renderInventory(); });
+  if ($("inv-add-btn")) $("inv-add-btn").addEventListener("click", async function () {
+    const dishId = $("inv-add-dish-select") ? $("inv-add-dish-select").value : "";
+    const qty = Math.round(Number($("inv-add-qty-input") ? $("inv-add-qty-input").value : 0));
+    const st = $("inv-add-status-select") ? $("inv-add-status-select").value : "draft";
+    if (!hasMigration013) { showToast("Apply migration 013 first.", true); return; }
+    if (!dishId) { showToast("Select a dish to add.", true); return; }
+    if (isNaN(qty) || qty < 0) { showToast("Enter a valid prepared quantity.", true); return; }
+    const ok = await saveInvRow(dishId, qty, st);
+    if (ok) showToast("Added dish to " + fmtDate(selectedInvDate));
+  });
+  if ($("inv-copy-prev-btn")) $("inv-copy-prev-btn").addEventListener("click", async function () {
+    if (!hasMigration013) { showToast("Apply migration 013 first.", true); return; }
+    const { data, error } = await client.rpc("copy_previous_dish_menu", { p_target_date: selectedInvDate, p_source_date: null });
+    if (error) { showToast(error.message || "Copy failed", true); return; }
+    await loadInventoryForDate(selectedInvDate);
+    showToast(data && data.copied > 0 ? ("Copied " + data.copied + " dish(es) from " + fmtDate(data.source_date) + " as Draft") : "No new dishes to copy.");
+  });
+  if ($("inv-publish-all-btn")) $("inv-publish-all-btn").addEventListener("click", async function () {
+    if (!hasMigration013 || invRows.length === 0) return;
+    const targets = invRows.filter(function (r) { return r.status !== "published"; });
+    if (targets.length === 0) { showToast("All dishes for this date are already published."); return; }
+    for (let i = 0; i < targets.length; i++) {
+      await saveInvRow(targets[i].dish_id, targets[i].prepared_qty, "published");
+    }
+    showToast("Published " + targets.length + " dish(es) for " + fmtDate(selectedInvDate));
+  });
+  if ($("inv-save-draft-btn")) $("inv-save-draft-btn").addEventListener("click", async function () {
+    if (!hasMigration013 || invRows.length === 0) return;
+    const targets = invRows.filter(function (r) { return r.status === "published" && (Number(r.reserved_qty) || 0) === 0; });
+    for (let i = 0; i < targets.length; i++) {
+      await saveInvRow(targets[i].dish_id, targets[i].prepared_qty, "draft");
+    }
+    showToast("Saved unreserved dishes as Draft.");
+  });
+  if ($("pay-filter-status")) $("pay-filter-status").addEventListener("change", function () { payFilterStatus = this.value; renderPayments(); });
+  if ($("pay-filter-method")) $("pay-filter-method").addEventListener("change", function () { payFilterMethod = this.value; renderPayments(); });
   $("order-date-filter").addEventListener("change", function () { orderDateFilter = this.value; renderOrdersKanban(); });
   $("order-status-filter").addEventListener("change", function () { orderStatusFilter = this.value; renderOrdersKanban(); });
   $("order-payment-filter").addEventListener("change", function () { orderPaymentFilter = this.value; renderOrdersKanban(); });

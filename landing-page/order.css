@@ -844,6 +844,12 @@
   color: #fffdf9;
 }
 
+.availability-badge--low {
+  background-color: #fff0e2;
+  color: #9f3c16;
+  border: 1px solid rgba(159, 60, 22, 0.25);
+}
+
 .dish-card__body {
   padding: 1.15rem 1.25rem 1.25rem;
   display: flex;

@@ -911,10 +911,15 @@
       media.className = "dish-card__media";
 
       const badge = document.createElement("span");
+      const stockState = dish.stockState || (dish.available ? "available" : "unavailable");
       badge.className =
         "availability-badge " +
-        (dish.available ? "availability-badge--in" : "availability-badge--out");
-      badge.textContent = dish.available ? "Available" : "Sold out";
+        (stockState === "low"
+          ? "availability-badge--low"
+          : dish.available
+            ? "availability-badge--in"
+            : "availability-badge--out");
+      badge.textContent = dish.stockLabel || (dish.available ? "Available" : "Sold Out");
       media.appendChild(badge);
 
       const dishQuery = dish.imagePath
@@ -960,7 +965,7 @@
 
       const delivery = document.createElement("span");
       delivery.className = "dish-card__delivery";
-      delivery.textContent = dish.deliveryTime;
+      delivery.textContent = [dish.servingSize, dish.prepTime || dish.deliveryTime].filter(Boolean).join(" · ");
 
       meta.appendChild(dietLabel);
       meta.appendChild(delivery);
@@ -991,6 +996,8 @@
       customiseBtn.type = "button";
       customiseBtn.className = "order-btn order-btn--soft order-btn--sm";
       customiseBtn.textContent = "Customise";
+      customiseBtn.disabled = !dish.available;
+      if (dish.allowCustomisation === false) customiseBtn.hidden = true;
       customiseBtn.addEventListener("click", function () {
         openCustomiseModal(dish);
       });
@@ -998,10 +1005,12 @@
       const addBtn = document.createElement("button");
       addBtn.type = "button";
       addBtn.className = "order-btn order-btn--primary order-btn--sm";
-      addBtn.textContent = dish.available ? "Add to Cart" : "Sold out";
+      addBtn.textContent = dish.available
+        ? "Add to Cart"
+        : (dish.stockState === "unavailable" ? "Unavailable" : "Sold Out");
       addBtn.disabled = !dish.available;
       addBtn.addEventListener("click", function () {
-        addToCart({
+        const added = addToCart({
           key: dish.id,
           dishId: dish.id,
           name: dish.name,
@@ -1009,7 +1018,7 @@
           image: dish.imagePath || (typeof IMAGES === "object" && IMAGES !== null && IMAGES[dish.id] ? IMAGES[dish.id] : ""),
           summary: ""
         });
-        showToast(dish.name + " added to cart");
+        if (added !== false) showToast(dish.name + " added to cart");
       });
 
       actions.appendChild(customiseBtn);
@@ -1328,10 +1337,25 @@
     return "";
   }
 
+  function getRemainingStockForDish(dishId) {
+    const found = menuDishes.find(function (d) { return d.id === dishId; });
+    if (!found) return null;
+    if (!found.available) return 0;
+    return typeof found.remainingQty === "number" ? found.remainingQty : null;
+  }
+
   function addToCart(entry) {
     const existing = cart.find(function (item) {
       return item.key === entry.key;
     });
+    const maxRem = getRemainingStockForDish(entry.dishId);
+    const currentTotalForDish = cart
+      .filter(function (i) { return i.dishId === entry.dishId; })
+      .reduce(function (s, i) { return s + (Number(i.qty) || 0); }, 0);
+    if (maxRem !== null && currentTotalForDish + 1 > maxRem) {
+      showToast(maxRem <= 0 ? (entry.name + " is sold out today.") : ("Only " + maxRem + " serving(s) of " + entry.name + " left today."));
+      return false;
+    }
     const resolvedImage = entry.image || resolveCartThumbPath(entry);
 
     if (existing) {
@@ -1354,6 +1378,7 @@
     pendingIdempotencyKey = null;
     saveCart();
     renderCart();
+    return true;
   }
 
   function updateCartQty(key, delta) {
@@ -1361,6 +1386,17 @@
       return entry.key === key;
     });
     if (!item) return;
+
+    if (delta > 0) {
+      const maxRem = getRemainingStockForDish(item.dishId);
+      const currentTotalForDish = cart
+        .filter(function (i) { return i.dishId === item.dishId; })
+        .reduce(function (s, i) { return s + (Number(i.qty) || 0); }, 0);
+      if (maxRem !== null && currentTotalForDish + delta > maxRem) {
+        showToast(maxRem <= 0 ? (item.name + " is sold out today.") : ("Only " + maxRem + " serving(s) of " + item.name + " left today."));
+        return;
+      }
+    }
 
     item.qty += delta;
     if (item.qty <= 0) {
@@ -2033,7 +2069,7 @@
     const unitPrice = calculateCustomTotal();
     const customKey = activeDish.id + "::" + summary;
 
-    addToCart({
+    const added = addToCart({
       key: customKey,
       dishId: activeDish.id,
       name: activeDish.name + " (Custom)",
@@ -2052,8 +2088,10 @@
       }
     });
 
-    showToast("Customised " + activeDish.name + " added to cart");
-    closeCustomiseModal();
+    if (added !== false) {
+      showToast("Customised " + activeDish.name + " added to cart");
+      closeCustomiseModal();
+    }
   });
 
   /* Cart Drawer Controls (handled by MomsMagicCheckout) */
