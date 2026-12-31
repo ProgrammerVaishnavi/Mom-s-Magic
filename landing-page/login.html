@@ -279,7 +279,7 @@
   <!-- Shared Auth Helper -->
   <script src="assets/js/api-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="assets/js/auth.js?v=20261231h"></script>
+  <script src="assets/js/auth.js?v=20261231i"></script>
 
   <!-- Mobile menu toggle + Supabase Auth login, password reset & Google Sign-In -->
   <script>
@@ -313,9 +313,19 @@
       }
 
       const params = new URLSearchParams(window.location.search);
+      const rawHash = window.location.hash || "";
+      const hashHasRecovery = /(?:^#|&)(?:type=recovery|error_code=otp_expired)/i.test(rawHash);
+      const isResetMode = params.get("reset") === "1" || params.get("type") === "recovery" || params.has("token_hash") || hashHasRecovery;
+
+      // Always route recovery links (including legacy login.html?reset=1 links)
+      // to reset-password.html BEFORE any normal login/admin redirect runs.
+      if (isResetMode) {
+        window.location.replace("reset-password.html" + window.location.search + rawHash);
+        return;
+      }
+
       const nextUrl = getSafeReturnUrl(params.get("next"), "index.html");
       const isAdminLogin = nextUrl === "admin.html";
-      const isResetMode = params.get("reset") === "1";
 
       if (isAdminLogin) {
         const eyebrowEl = document.querySelector(".auth-card__eyebrow");
@@ -394,28 +404,13 @@
         newPasswordForm.hidden = mode !== "new-password";
       }
 
-      if (isResetMode) {
-        showPanel("new-password");
-        if (typeof hasActiveSession === "function") {
-          setTimeout(async function () {
-            const ok = await hasActiveSession();
-            if (!ok) {
-              showStatus(newPasswordStatus, "This reset link is missing or expired. Please request a new password reset link.", true);
-              newPasswordBtn.disabled = true;
-            }
-          }, 500);
-        }
-      }
-
       const oauthErr = typeof getOAuthErrorFromUrl === "function" ? getOAuthErrorFromUrl() : null;
       if (oauthErr) {
         showStatus(statusMsg, oauthErr, true);
       }
 
       window.addEventListener("momsMagicPasswordRecovery", function () {
-        clearStatus(newPasswordStatus);
-        newPasswordBtn.disabled = false;
-        showPanel("new-password");
+        window.location.replace("reset-password.html" + window.location.search + window.location.hash);
       });
 
       const rememberCheckbox = document.getElementById("remember-me");

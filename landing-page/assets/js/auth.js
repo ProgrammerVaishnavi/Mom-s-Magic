@@ -25,7 +25,8 @@
     "explore.html",
     "tiffin.html",
     "admin.html",
-    "login.html"
+    "login.html",
+    "reset-password.html"
   ]);
 
   let _supabaseClient = null;
@@ -67,32 +68,54 @@
    * Maps raw Supabase / OAuth error strings into clear, user-friendly messages.
    */
   function formatAuthError(err, fallback) {
-    const raw = (err && (err.message || err.error_description)) ? String(err.message || err.error_description) : "";
+    const raw = (err && (err.message || err.error_description || err.error_code)) ? String(err.message || err.error_description || err.error_code) : "";
     const low = raw.toLowerCase();
+    if (low.includes("otp_expired") || low.includes("email link is invalid or has expired") || (low.includes("expired") && (low.includes("link") || low.includes("otp") || low.includes("token")))) {
+      return "Your password reset link has expired. Request a new password reset link.";
+    }
     if (low.includes("invalid login credentials")) return "Incorrect email or password. Please try again.";
     if (low.includes("email not confirmed")) return "Please verify your email address before logging in.";
     if (low.includes("already registered") || low.includes("user already exists")) return "An account with this email already exists. Try logging in instead.";
     if (low.includes("rate limit") || low.includes("too many requests") || low.includes("over_email_send_rate_limit")) return "Too many attempts right now. Please wait a minute and try again.";
     if (low.includes("access_denied")) return "Sign-in was cancelled before completion.";
     if (low.includes("weak password") || low.includes("password should be")) return "Please choose a stronger password (at least 8 characters).";
+    if (low.includes("same password") || low.includes("different from the old")) return "Please choose a new password different from your current password.";
     if (low.includes("redirect") && low.includes("not allowed")) return "Redirect URL is not allowed in authentication settings. Please contact support.";
     return raw || fallback || "Authentication failed. Please try again.";
   }
 
   /**
-   * Reads OAuth error details returned in the query string or URL hash (read-only).
+   * Reads OAuth / recovery error details returned in query string or URL hash (read-only).
    */
-  function getOAuthErrorFromUrl() {
+  function getAuthErrorDetailsFromUrl() {
     try {
       const qParams = new URLSearchParams(global.location.search || "");
       const hParams = new URLSearchParams((global.location.hash || "").replace(/^#/, ""));
-      const errCode = qParams.get("error") || hParams.get("error") || "";
-      const errDesc = qParams.get("error_description") || hParams.get("error_description") || "";
-      if (!errCode && !errDesc) return null;
-      return formatAuthError({ message: errDesc || errCode }, "Could not complete sign-in.");
+      const error = qParams.get("error") || hParams.get("error") || "";
+      const errorCode = qParams.get("error_code") || hParams.get("error_code") || "";
+      const errorDescription = qParams.get("error_description") || hParams.get("error_description") || "";
+      if (!error && !errorCode && !errorDescription) return null;
+      const isExpired =
+        /otp_expired/i.test(errorCode) ||
+        /expired|invalid/i.test(errorDescription) ||
+        (error === "access_denied" && /otp/i.test(errorCode));
+      return {
+        error: error,
+        errorCode: errorCode,
+        errorDescription: errorDescription,
+        isExpired: isExpired,
+        message: isExpired
+          ? "Your password reset link has expired. Request a new password reset link."
+          : formatAuthError({ message: errorDescription || errorCode || error }, "Could not complete sign-in.")
+      };
     } catch {
       return null;
     }
+  }
+
+  function getOAuthErrorFromUrl() {
+    const details = getAuthErrorDetailsFromUrl();
+    return details ? details.message : null;
   }
 
   function getAbsoluteRedirectUrl(relativePage) {
@@ -348,8 +371,9 @@
 
     client.auth.onAuthStateChange(function (event, session) {
       if (event === "PASSWORD_RECOVERY") {
+        global.__momsMagicRecoveryActive = true;
         try {
-          global.dispatchEvent(new CustomEvent("momsMagicPasswordRecovery"));
+          global.dispatchEvent(new CustomEvent("momsMagicPasswordRecovery", { detail: { session: session || null } }));
         } catch {
           // Ignore
         }
@@ -508,10 +532,29 @@
     const { error } = await client.auth.resetPasswordForEmail(
       (email || "").trim().toLowerCase(),
       {
-        redirectTo: getAbsoluteRedirectUrl("login.html?reset=1")
+        redirectTo: getAbsoluteRedirectUrl("reset-password.html")
       }
     );
     return { error: error || null };
+  }
+
+  async function verifyRecoveryTokenHash(tokenHash) {
+    const client = getSupabaseClient();
+    if (!client) {
+      return { error: new Error("Authentication service is not configured yet.") };
+    }
+    const cleanHash = String(tokenHash || "").trim();
+    if (!cleanHash) {
+      return { error: new Error("Your password reset link has expired. Request a new password reset link.") };
+    }
+    const { data, error } = await client.auth.verifyOtp({
+      token_hash: cleanHash,
+      type: "recovery"
+    });
+    if (!error && data && data.session) {
+      global.__momsMagicRecoveryActive = true;
+    }
+    return { data: data, error: error || null };
   }
 
   async function updatePassword(newPassword) {
@@ -947,6 +990,8 @@
   global.getSafeReturnUrl = getSafeReturnUrl;
   global.formatAuthError = formatAuthError;
   global.getOAuthErrorFromUrl = getOAuthErrorFromUrl;
+  global.getAuthErrorDetailsFromUrl = getAuthErrorDetailsFromUrl;
+  global.verifyRecoveryTokenHash = verifyRecoveryTokenHash;
   global.signUpWithEmail = signUpWithEmail;
   global.signInWithEmail = signInWithEmail;
   global.resendVerificationEmail = resendVerificationEmail;
@@ -975,6 +1020,8 @@
     getSafeReturnUrl: getSafeReturnUrl,
     formatAuthError: formatAuthError,
     getOAuthErrorFromUrl: getOAuthErrorFromUrl,
+    getAuthErrorDetailsFromUrl: getAuthErrorDetailsFromUrl,
+    verifyRecoveryTokenHash: verifyRecoveryTokenHash,
     signUpWithEmail: signUpWithEmail,
     signInWithEmail: signInWithEmail,
     resendVerificationEmail: resendVerificationEmail,
