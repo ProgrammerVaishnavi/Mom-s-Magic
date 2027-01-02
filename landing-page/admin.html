@@ -14,7 +14,7 @@
 
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="order.css" />
-  <link rel="stylesheet" href="assets/css/admin.css?v=20261231g" />
+  <link rel="stylesheet" href="assets/css/admin.css?v=20270102b" />
   <link rel="stylesheet" href="assets/css/receipt-bill.css?v=20270102a" />
 </head>
 <body class="order-page admin-page">
@@ -412,6 +412,7 @@
              4B. DAILY MENU & INVENTORY (DATE-BASED SELLABLE PORTIONS)
              =============================================================== -->
         <section id="panel-inventory" class="adm-section" role="tabpanel" aria-label="Daily Menu &amp; Inventory" hidden>
+          <div id="inv-alert-banner" class="adm-banner adm-banner--warn" hidden style="margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:0.75rem;flex-wrap:wrap;padding:0.75rem 1rem;border-radius:0.7rem;background:#fef3dc;border:1px solid #e8b56d;color:#7a4704;font-size:0.84rem;font-weight:600;"></div>
           <div class="adm-kpi-grid adm-kpi-grid--6" style="margin-bottom:1rem;">
             <div class="adm-kpi"><span class="adm-kpi__label">Active Dishes</span><strong class="adm-kpi__val" id="inv-kpi-active">0</strong></div>
             <div class="adm-kpi"><span class="adm-kpi__label">Prepared</span><strong class="adm-kpi__val" id="inv-kpi-prepared">0</strong></div>
@@ -450,6 +451,7 @@
                 </select>
               </div>
               <div class="adm-btn-row">
+                <button type="button" class="adm-btn adm-btn--outline adm-btn--sm" id="inv-reset-stock-btn">Reset Stock (IST)</button>
                 <button type="button" class="adm-btn adm-btn--outline adm-btn--sm" id="inv-copy-prev-btn">Copy Previous Day</button>
                 <button type="button" class="adm-btn adm-btn--outline adm-btn--sm" id="inv-save-draft-btn">Save Drafts</button>
                 <button type="button" class="adm-btn adm-btn--sage adm-btn--sm" id="inv-publish-all-btn">Publish Menu</button>
@@ -668,6 +670,12 @@
         <input type="checkbox" id="confirm-refund-chk" style="margin-top:0.15rem;" />
         <span>I confirm the actual refund has been completed to the customer.</span>
       </label>
+      <div id="confirm-qty-wrap" hidden style="margin-top:0.85rem;">
+        <label class="adm-label" for="confirm-qty-input">Minimum Replenishment Quantity (portions per dish)</label>
+        <input id="confirm-qty-input" type="number" class="adm-input" min="0" value="10" style="max-width:9rem;" />
+        <p class="adm-card__sub" style="margin-top:0.35rem;">Safe mode: existing prepared stock is <strong>never reduced</strong>, and reserved quantities are always preserved.</p>
+      </div>
+      <div id="confirm-preview-wrap" hidden style="margin-top:0.75rem;max-height:11.5rem;overflow-y:auto;border:1px solid var(--border,#e5dbd0);border-radius:0.55rem;padding:0.55rem 0.7rem;background:#faf5eb;font-size:0.78rem;"></div>
       <div class="adm-btn-row adm-btn-row--end" style="margin-top:1.15rem;">
         <button type="button" class="adm-btn adm-btn--outline adm-btn--sm" id="confirm-cancel-btn">Cancel</button>
         <button type="button" class="adm-btn adm-btn--danger-solid adm-btn--sm" id="confirm-ok-btn">Confirm</button>
@@ -691,6 +699,6 @@
   <script src="assets/js/orders-api.js?v=20270102a"></script>
   <script src="assets/js/tiffin-api.js?v=20270102a"></script>
   <script src="assets/js/receipt-bill.js?v=20270102a"></script>
-  <script src="assets/js/admin.js?v=20270102a"></script>
+  <script src="assets/js/admin.js?v=20270102c"></script>
 </body>
 </html>

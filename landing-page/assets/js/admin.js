@@ -199,9 +199,25 @@
       $("confirm-refund-wrap").hidden = !opts.askRefundConfirm;
       if ($("confirm-refund-chk")) $("confirm-refund-chk").checked = false;
     }
+    if ($("confirm-qty-wrap")) {
+      $("confirm-qty-wrap").hidden = !opts.askQty;
+      const qIn = $("confirm-qty-input");
+      if (qIn) {
+        qIn.value = String(opts.defaultQty != null ? opts.defaultQty : 10);
+        qIn.oninput = opts.onQtyChange ? function () { opts.onQtyChange(qIn.value); } : null;
+      }
+    }
+    if ($("confirm-preview-wrap")) {
+      $("confirm-preview-wrap").hidden = !opts.showPreview;
+      $("confirm-preview-wrap").innerHTML = "";
+      if (opts.onQtyChange && $("confirm-qty-input")) {
+        opts.onQtyChange($("confirm-qty-input").value);
+      }
+    }
     confirmFn = opts.onConfirm;
     $("confirm-backdrop").hidden = false;
     if (opts.askReason) $("confirm-reason-input").focus();
+    else if (opts.askQty && $("confirm-qty-input")) $("confirm-qty-input").focus();
     else $("confirm-cancel-btn").focus();
   }
   function closeConfirm() { $("confirm-backdrop").hidden = true; confirmFn = null; }
@@ -573,15 +589,44 @@
     $("nav-badge-today").textContent = todaySlots.length + "/6";
     $("pause-count-badge").textContent = String(pendingPauses.length);
 
+    // Low-stock & sold-out dish alerts (published rows for selected IST date)
+    const dishNameMap = {};
+    allDishes.forEach(function (d) { dishNameMap[d.id] = d.name || d.id; });
+    const stockAlerts = invRows
+      .filter(function (r) {
+        if (r.status !== "published") return false;
+        const rem = Math.max(0, (Number(r.prepared_qty) || 0) - (Number(r.reserved_qty) || 0));
+        return rem <= 2;
+      })
+      .map(function (r) {
+        const rem = Math.max(0, (Number(r.prepared_qty) || 0) - (Number(r.reserved_qty) || 0));
+        return { dish_id: r.dish_id, name: dishNameMap[r.dish_id] || r.dish_id, rem: rem };
+      });
+
     // Notifications popover
-    const totalAlerts = pending.length + pendingPauses.length + awaitingVerifyOrders.length + awaitingVerifyPlans.length;
+    const totalAlerts = pending.length + pendingPauses.length + awaitingVerifyOrders.length + awaitingVerifyPlans.length + stockAlerts.length;
     $("notif-dot").hidden = totalAlerts === 0;
     $("notif-count-label").textContent = totalAlerts + " alert" + (totalAlerts === 1 ? "" : "s");
     const notifList = $("notif-list");
     notifList.innerHTML = "";
     if (totalAlerts === 0) {
-      notifList.appendChild(el("p", "adm-card__sub", "All caught up! No pending orders, payments, or pause requests."));
+      notifList.appendChild(el("p", "adm-card__sub", "All caught up! No pending orders, payments, pauses, or low-stock alerts."));
     } else {
+      stockAlerts.slice(0, 6).forEach(function (a) {
+        const label = a.rem === 0
+          ? "Sold Out · " + a.name
+          : "Low Stock (" + a.rem + " left) · " + a.name;
+        const b = el("button", "adm-popover__item", label);
+        b.type = "button";
+        b.addEventListener("click", function () {
+          $("notif-popover").hidden = true;
+          invStockFilter = a.rem === 0 ? "soldout" : "low";
+          if ($("inv-stock-filter")) $("inv-stock-filter").value = invStockFilter;
+          switchTab("inventory");
+          renderInventory();
+        });
+        notifList.appendChild(b);
+      });
       awaitingVerifyOrders.slice(0, 6).forEach(function (o) {
         const b = el("button", "adm-popover__item", "Verify " + payMethodShort(o) + " · " + o.order_code + " (" + (o.upi_reference || "no ref") + ")");
         b.type = "button";
@@ -1599,16 +1644,42 @@
 
     // Real stats across ALL rows for selected date
     let activeCount = 0, totalPrep = 0, totalRes = 0, lowCount = 0, soldOutCount = 0;
+    const alertItems = [];
     invRows.forEach(function (r) {
       const rem = Math.max(0, (Number(r.prepared_qty) || 0) - (Number(r.reserved_qty) || 0));
       totalPrep += Number(r.prepared_qty) || 0;
       totalRes += Number(r.reserved_qty) || 0;
       if (r.status === "published") {
         activeCount++;
-        if (rem === 0) soldOutCount++;
-        else if (rem <= 2) lowCount++;
+        const dName = (dishMap[r.dish_id] && dishMap[r.dish_id].name) || r.dish_id;
+        if (rem === 0) {
+          soldOutCount++;
+          alertItems.push(dName + " (Sold Out)");
+        } else if (rem <= 2) {
+          lowCount++;
+          alertItems.push(dName + " (" + rem + " left)");
+        }
       }
     });
+    const alertBanner = $("inv-alert-banner");
+    if (alertBanner) {
+      alertBanner.innerHTML = "";
+      if (alertItems.length === 0) {
+        alertBanner.hidden = true;
+      } else {
+        alertBanner.hidden = false;
+        const msgSpan = el("span", "", "Stock alert (" + fmtDate(selectedInvDate) + "): " + alertItems.join(" · "));
+        const viewLowBtn = el("button", "adm-btn adm-btn--outline adm-btn--sm", "Filter Alerts");
+        viewLowBtn.type = "button";
+        viewLowBtn.addEventListener("click", function () {
+          invStockFilter = soldOutCount > 0 && lowCount === 0 ? "soldout" : "low";
+          if ($("inv-stock-filter")) $("inv-stock-filter").value = invStockFilter;
+          renderInventory();
+        });
+        alertBanner.appendChild(msgSpan);
+        alertBanner.appendChild(viewLowBtn);
+      }
+    }
     $("inv-kpi-active").textContent = String(activeCount);
     $("inv-kpi-prepared").textContent = String(totalPrep);
     $("inv-kpi-reserved").textContent = String(totalRes);
@@ -2256,6 +2327,75 @@
     if (isNaN(qty) || qty < 0) { showToast("Enter a valid prepared quantity.", true); return; }
     const ok = await saveInvRow(dishId, qty, st);
     if (ok) showToast("Added dish to " + fmtDate(selectedInvDate));
+  });
+  if ($("inv-reset-stock-btn")) $("inv-reset-stock-btn").addEventListener("click", function () {
+    if (!hasMigration013) { showToast("Apply migration 013 first.", true); return; }
+    if (invRows.length === 0) { showToast("No dishes configured for " + fmtDate(selectedInvDate) + "."); return; }
+    const dishNameById = {};
+    allDishes.forEach(function (d) { dishNameById[d.id] = d.name || d.id; });
+    const renderPreview = function (rawVal) {
+      const box = $("confirm-preview-wrap");
+      if (!box) return;
+      box.innerHTML = "";
+      const target = Math.max(0, Math.round(Number(rawVal) || 0));
+      let willChange = 0;
+      invRows.forEach(function (row) {
+        const prep = Number(row.prepared_qty) || 0;
+        const resv = Number(row.reserved_qty) || 0;
+        const nextQty = Math.max(prep, resv, target);
+        const delta = nextQty - prep;
+        if (delta > 0 || row.status === "unavailable") willChange++;
+        const line = el("div", "", "");
+        line.style.display = "flex";
+        line.style.justifyContent = "space-between";
+        line.style.gap = "0.5rem";
+        line.style.padding = "0.2rem 0";
+        line.style.borderBottom = "1px solid rgba(63,44,36,0.08)";
+        const left = el("span", "", (dishNameById[row.dish_id] || row.dish_id) + " (resv: " + resv + ")");
+        const right = el("strong", "",
+          delta > 0
+            ? (prep + " → " + nextQty + " (+" + delta + ")")
+            : (prep + " (no change)")
+        );
+        right.style.color = delta > 0 ? "#1f5132" : "#6b5a50";
+        line.appendChild(left);
+        line.appendChild(right);
+        box.appendChild(line);
+      });
+      const foot = el("p", "adm-card__sub", willChange === 0
+        ? "All dishes already meet or exceed " + target + " prepared portions."
+        : willChange + " dish(es) will be replenished / re-published. Historical orders are untouched.");
+      foot.style.marginTop = "0.45rem";
+      box.appendChild(foot);
+    };
+    openConfirm({
+      title: "Replenish / Reset Stock — " + fmtDate(selectedInvDate) + " (IST)",
+      message: "Enter the minimum prepared quantity per dish. Existing stock higher than this value is preserved, never reduced.",
+      okLabel: "Apply Replenishment",
+      askQty: true,
+      defaultQty: 10,
+      showPreview: true,
+      onQtyChange: renderPreview,
+      onConfirm: async function () {
+        const target = Math.max(0, Math.round(Number($("confirm-qty-input") ? $("confirm-qty-input").value : 0)));
+        if (isNaN(target) || target < 0) { showToast("Enter a valid non-negative quantity.", true); return; }
+        closeConfirm();
+        let updated = 0;
+        for (let i = 0; i < invRows.length; i++) {
+          const row = invRows[i];
+          const prep = Number(row.prepared_qty) || 0;
+          const resv = Number(row.reserved_qty) || 0;
+          const nextQty = Math.max(prep, resv, target);
+          const nextSt = row.status === "unavailable" ? "published" : row.status;
+          if (nextQty === prep && nextSt === row.status) continue;
+          const ok = await saveInvRow(row.dish_id, nextQty, nextSt);
+          if (ok) updated++;
+        }
+        showToast(updated > 0
+          ? ("Replenished " + updated + " dish(es) for " + fmtDate(selectedInvDate) + " (IST).")
+          : "No stock changes needed — all dishes already met the target.");
+      }
+    });
   });
   if ($("inv-copy-prev-btn")) $("inv-copy-prev-btn").addEventListener("click", async function () {
     if (!hasMigration013) { showToast("Apply migration 013 first.", true); return; }

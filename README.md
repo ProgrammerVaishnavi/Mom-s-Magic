@@ -2,7 +2,7 @@
 
 Homestyle Indian meal ordering and Daily Tiffin subscription web application built for students and hostel/PG residents in **Lucknow, India**.
 
-> **Current Status (2026-12-30):** **Release v1.0 is LIVE** (`8f7d16ff9f9fe66994321f18a4ea70e8984f2b6d`). Live Supabase (`adrbdmqrhqnprvavxpio`) runs `001`–`006` + `008` + `009` + `010` (`007` excluded).  
+> **Current Status (2027-01-02):** **Final IBM Virtual Internship / College Demo Release is LIVE.** Production Supabase (`adrbdmqrhqnprvavxpio`) runs `001`–`006` + `008` + `009` + `010` + `011` + `012` + `013` (`007` remains excluded).  
 > **Live Frontend:** https://mom-s-magic-landing-page.vercel.app · **Live API:** https://moms-magic-api.onrender.com/health
 
 ---
@@ -10,10 +10,11 @@ Homestyle Indian meal ordering and Daily Tiffin subscription web application bui
 ## Features
 
 - **Landing Page (`index.html`):** Full-bleed hero video, offerings overview, Tiffin Pass spotlight, Share modal, Info/Privacy/Terms/Help modals, and Web3Forms Contact & Reviews form.
-- **Food Ordering (`order.html` & `explore.html`):** 7 categories, `Pure Veg` / `Non-Veg` / `Available now only` / `Budget` / multi-select `Meal Type` filters with URL sync, Thali Customiser, synced Cart Drawer, saved Supabase addresses, and **My Orders** history with 10-minute pre-prep cancellation.
-- **Daily Tiffin (`tiffin.html`):** Live `Asia/Kolkata` menu across 6 meal slots (`Breakfast`, `Brunch`, `Lunch`, `Salads & Fruits`, `Evening Snacks`, `Dinner`), per-slot customisation, `One day` / `Weekly` / `Monthly` plans, 2-hour same-day cutoff, pause/skip requests (9:00 PM IST day-before cutoff), approved end-date extensions (`₹0` extra), and COD settlement visibility.
-- **Authentication (`login.html` & `signup.html`):** Supabase Auth (email/password, email verification resend, password reset `?reset=1`, Google OAuth), `Remember Me` storage adapter, safe `next=` redirects, and cart-preserving checkout login gate.
-- **Kitchen Admin Dashboard (`admin.html`):** Protected by database-enforced `public.is_admin()` + Postgres RLS. Paid-COD-only Overview KPIs, 7-day trend chart, Order Kanban & transition guards, Dish/Add-on CRUD with `menu-images` Storage uploads, Daily Menu calendar & Draft/Publish/Mark Unavailable controls, and Tiffin pause approval + delivery/COD progress tracking.
+- **Food Ordering (`order.html` & `explore.html`):** 7 categories, `Pure Veg` / `Non-Veg` / `Available now only` / `Budget` / multi-select `Meal Type` filters with URL sync, Thali Customiser, dynamic live stock badges (`Available`, `Only 2 left`, `Only 1 left`, `Sold Out`, `Unavailable`), stale-cart stock guards, unified single-page Cart & Checkout drawer (`COD` + server-enforced **Demo Manual UPI**), map-based structured Lucknow addresses (`Home`, `Hostel`, `PG`, `Work`, `Other`), **My Orders** with 5-step tracking & 10-min pre-prep cancellation, and **View Bill** digital receipts.
+- **Digital Billing & Receipts (`receipt-bill.js` / `receipt-bill.css`):** Branded A4-print-friendly **Food Order Bills** and separate **Daily Tiffin Subscription Bills** with server-calculated historical prices, decoded customisations, accurate COD/Demo UPI/Rejected/Refunded/Cancelled statuses, **Download PDF** (zero-dependency pure-JS PDF 1.4), and **Print Bill**.
+- **Daily Tiffin (`tiffin.html`):** Live `Asia/Kolkata` menu across 6 meal slots (`Breakfast`, `Brunch`, `Lunch`, `Salads & Fruits`, `Evening Snacks`, `Dinner`), per-slot customisation, `One day` / `Weekly` / `Monthly` plans, 2-hour same-day cutoff, pause/skip requests (9:00 PM IST day-before cutoff), approved end-date extensions (`₹0` extra), COD/Demo UPI checkout, **My Tiffin Plan** with **View Bill**, and COD settlement visibility.
+- **Authentication & Password Recovery (`login.html`, `signup.html`, `reset-password.html`):** Supabase Auth (email/password, email verification resend, Google OAuth), visible **Admin Login** links with role-verified `is_admin()` login gate, dedicated `reset-password.html` supporting `PASSWORD_RECOVERY`, `otp_expired` messaging + **Request New Link**, and scanner-safe `?token_hash=...&type=recovery` verification.
+- **Kitchen Admin Dashboard (`admin.html`):** Protected by database-enforced `public.is_admin()` + Postgres RLS. Sections: **Overview**, **Orders** (Kanban + **View Bill / Download PDF / Print Bill**), **Tiffin Plans**, **Dish Catalogue** (Add/Edit/Duplicate/Activate/Archive/Restore + camera/gallery upload to `menu-images`), **Daily Menu & Inventory** (date-based IST stock, low-stock & sold-out alerts banner + notification bell, safe **Reset Stock (IST)** with live preview, Copy Previous Day, Publish/Draft), **Daily Tiffin Menu**, **Payments** (Demo/Manual UPI verification queue), and **Settings**.
 - **Policy & Error Pages (`policy.html`, `404.html`):** Plain-language Delivery & Cancellation Policy and branded 404 fallback.
 
 ---
@@ -27,7 +28,7 @@ Homestyle Indian meal ordering and Daily Tiffin subscription web application bui
 | **Backend API** | Node.js `>=20`, Express `4.21.2`, `@supabase/supabase-js`, `cors`, `helmet`, `express-rate-limit` (`backend/server.js`, `render.yaml`) |
 | **Database, Auth & Storage** | Supabase (PostgreSQL, Auth, Row Level Security, PL/pgSQL RPCs, `menu-images` Storage bucket) |
 | **Contact Form** | Web3Forms REST API |
-| **Payments (v1)** | Cash on Delivery (COD) |
+| **Payments (v1)** | Cash on Delivery (COD) + Server-Enforced Demo Manual UPI (`demoMode: true`, non-payable QR, admin-only verification) |
 
 ---
 
@@ -51,8 +52,8 @@ Proposed migration `009` (applied on staging) adds `tiffin_pause_requests` and v
 Proposed migration `010` (not yet applied) enforces authenticated-only `place_order` / `create_tiffin_subscription` at the database level.
 
 - Active migrations (`001`–`006`): `supabase/migrations/`
-- Applied upgrades on live & staging (`008`, `009`, `010`) + rollback references (`006_rollback`, `008_rollback`, `009_rollback`, `010_rollback`) + unapplied proposal (`007`): `supabase/proposals/`
-- Seed data: `supabase/seed.sql` (37 dishes, 30 add-ons, sample tiffin slots)
+- Applied upgrades on live & staging (`008`, `009`, `010`, `011`, `012`, `013`) + rollback scripts (`006`–`013`) + unapplied proposal (`007`, **do not apply**): `supabase/proposals/`
+- Seed & demo data: `supabase/seed.sql` (37 dishes, 30 add-ons) and optional dynamic IST demo inventory seed `supabase/proposals/demo_seed_inventory_and_tiffin.sql` (8 existing dishes + 7 upcoming days of Daily Tiffin slots; run manually after owner review)
 
 ---
 
