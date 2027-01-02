@@ -835,6 +835,28 @@
     });
     itemsBox.appendChild(ul);
     itemsBox.appendChild(el("p", "adm-card__sub", "Subtotal " + formatINR(o.subtotal) + " · Delivery " + formatINR(o.delivery_fee) + (o.tip_amount ? " · Tip " + formatINR(o.tip_amount) : "") + " · Total " + formatINR(o.total_amount)));
+    const billBtnRow = el("div", "adm-btn-row");
+    billBtnRow.style.marginTop = "0.7rem";
+    const viewBillB = el("button", "adm-btn adm-btn--primary adm-btn--sm", "View Bill");
+    viewBillB.type = "button";
+    viewBillB.addEventListener("click", function () {
+      if (typeof MomsMagicBill !== "undefined") MomsMagicBill.openOrderBill(o);
+      else showToast("Bill module not loaded.", true);
+    });
+    const dlBillB = el("button", "adm-btn adm-btn--outline adm-btn--sm", "Download PDF");
+    dlBillB.type = "button";
+    dlBillB.addEventListener("click", function () {
+      if (typeof MomsMagicBill !== "undefined") MomsMagicBill.downloadOrderPdf(o).catch(function (e) { showToast(e.message || "PDF failed", true); });
+    });
+    const prBillB = el("button", "adm-btn adm-btn--outline adm-btn--sm", "Print Bill");
+    prBillB.type = "button";
+    prBillB.addEventListener("click", function () {
+      if (typeof MomsMagicBill !== "undefined") MomsMagicBill.printOrderBill(o);
+    });
+    billBtnRow.appendChild(viewBillB);
+    billBtnRow.appendChild(dlBillB);
+    billBtnRow.appendChild(prBillB);
+    itemsBox.appendChild(billBtnRow);
     body.appendChild(itemsBox);
 
     const actBox = el("div", "adm-card");
@@ -1171,6 +1193,27 @@
       tPayBtns.appendChild(tref);
     }
     if (tPayBtns.children.length > 0) meals.appendChild(tPayBtns);
+    const tBillRow = el("div", "adm-btn-row");
+    tBillRow.style.marginTop = "0.65rem";
+    const tViewBill = el("button", "adm-btn adm-btn--primary adm-btn--sm", "View Bill");
+    tViewBill.type = "button";
+    tViewBill.addEventListener("click", function () {
+      if (typeof MomsMagicBill !== "undefined") MomsMagicBill.openTiffinBill(p);
+    });
+    const tDlBill = el("button", "adm-btn adm-btn--outline adm-btn--sm", "Download PDF");
+    tDlBill.type = "button";
+    tDlBill.addEventListener("click", function () {
+      if (typeof MomsMagicBill !== "undefined") MomsMagicBill.downloadTiffinPdf(p).catch(function (e) { showToast(e.message || "PDF failed", true); });
+    });
+    const tPrBill = el("button", "adm-btn adm-btn--outline adm-btn--sm", "Print Bill");
+    tPrBill.type = "button";
+    tPrBill.addEventListener("click", function () {
+      if (typeof MomsMagicBill !== "undefined") MomsMagicBill.printTiffinBill(p);
+    });
+    tBillRow.appendChild(tViewBill);
+    tBillRow.appendChild(tDlBill);
+    tBillRow.appendChild(tPrBill);
+    meals.appendChild(tBillRow);
     body.appendChild(meals);
 
     // COD Delivery Progress & Settlement (uses migration 008 server-side RPC)
@@ -2106,7 +2149,7 @@
 
     try {
       const [oRes, pRes, dRes, mRes] = await Promise.all([
-        client.from("orders").select("*, order_items ( dish_name, quantity, customisations, unit_total_price, line_total_price )").order("created_at", { ascending: false }).limit(200),
+        client.from("orders").select("*, order_items ( dish_name, quantity, unit_base_price, customisations, unit_total_price, line_total_price )").order("created_at", { ascending: false }).limit(200),
         fetchAdminPlans(),
         client.from("dishes").select("*").order("name", { ascending: true }),
         client.from("daily_tiffin_menus").select("*").order("menu_date", { ascending: false }).limit(200)

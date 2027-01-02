@@ -679,6 +679,19 @@
       });
       actionsRow.appendChild(detailsBtn);
 
+      const billBtn = document.createElement("button");
+      billBtn.type = "button";
+      billBtn.className = "order-btn order-btn--primary order-btn--sm";
+      billBtn.textContent = "View Bill";
+      billBtn.addEventListener("click", function () {
+        if (typeof MomsMagicBill !== "undefined") {
+          MomsMagicBill.openOrderBill(order);
+        } else {
+          showToast("Digital bill is loading. Please try again.");
+        }
+      });
+      actionsRow.appendChild(billBtn);
+
       const canUseCancelRule = typeof MomsMagicDelivery !== "undefined";
       const withinWindow = canUseCancelRule && MomsMagicDelivery.canCancelOrder(order.created_at);
       if (statusKey === "pending" || statusKey === "confirmed") {

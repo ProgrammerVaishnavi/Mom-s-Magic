@@ -1,0 +1,624 @@
+/* ==========================================================================
+   Mom's Magic — Digital Billing & A4 Receipt Stylesheet
+   Branding tokens:
+     Background: #FAF5EB  | Cards:      #FFFDF8  | Accent:     #A04420
+     Headings:   #3F2C24  | Highlights: #E8B56D  | Body text:  #292524
+   ========================================================================== */
+
+.mm-bill-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(41, 37, 36, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1.25rem 0.75rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mm-bill-backdrop[hidden] {
+  display: none !important;
+}
+
+.mm-bill-dialog {
+  width: 100%;
+  max-width: 48rem;
+  background: #FAF5EB;
+  border-radius: 1rem;
+  box-shadow: 0 24px 64px rgba(41, 37, 36, 0.28);
+  border: 1px solid rgba(160, 68, 32, 0.16);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin: auto 0;
+}
+
+.mm-bill-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1.15rem;
+  background: #FFFDF8;
+  border-bottom: 1px solid rgba(63, 44, 36, 0.1);
+}
+
+.mm-bill-toolbar__title {
+  font-family: "Literata", Georgia, serif;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #3F2C24;
+  margin: 0;
+}
+
+.mm-bill-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.mm-bill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(63, 44, 36, 0.18);
+  background: #FFFDF8;
+  color: #3F2C24;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.mm-bill-btn:hover {
+  background: #FAF5EB;
+  border-color: rgba(160, 68, 32, 0.4);
+}
+
+.mm-bill-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mm-bill-btn--primary {
+  background: #A04420;
+  border-color: #A04420;
+  color: #FFFDF8;
+}
+
+.mm-bill-btn--primary:hover {
+  background: #873719;
+  border-color: #873719;
+}
+
+.mm-bill-btn--close {
+  padding: 0.45rem 0.7rem;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.mm-bill-scroll {
+  padding: 1.15rem;
+}
+
+/* Printable Bill Sheet (A4-friendly) */
+.mm-bill-sheet {
+  position: relative;
+  background: #FFFDF8;
+  color: #292524;
+  border: 1px solid rgba(63, 44, 36, 0.14);
+  border-radius: 0.85rem;
+  overflow: hidden;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.48;
+  box-shadow: 0 4px 20px rgba(63, 44, 36, 0.06);
+}
+
+.mm-bill-accent-bar {
+  height: 7px;
+  background: linear-gradient(90deg, #A04420 0%, #E8B56D 100%);
+}
+
+.mm-bill-inner {
+  padding: 1.5rem 1.65rem 1.65rem;
+}
+
+.mm-bill-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  flex-wrap: nowrap;
+  padding-bottom: 1.1rem;
+  border-bottom: 2px solid #E8B56D;
+}
+
+.mm-bill-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.mm-bill-logo {
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 0.75rem;
+  background: #A04420;
+  color: #FFFDF8;
+  font-family: "Literata", Georgia, serif;
+  font-weight: 700;
+  font-size: 1.45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(160, 68, 32, 0.22);
+}
+
+.mm-bill-brand__name {
+  font-family: "Literata", Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #3F2C24;
+  margin: 0;
+  line-height: 1.15;
+}
+
+.mm-bill-brand__tag {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: #6b5a50;
+}
+
+.mm-bill-docmeta {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.mm-bill-doc-label {
+  display: inline-block;
+  padding: 0.24rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: #FAF5EB;
+  color: #A04420;
+  border: 1px solid rgba(160, 68, 32, 0.28);
+}
+
+.mm-bill-doc-label--paid {
+  background: #eaf5ee;
+  color: #1f5132;
+  border-color: rgba(31, 81, 50, 0.25);
+}
+
+.mm-bill-doc-label--payable {
+  background: #fef3dc;
+  color: #8a5308;
+  border-color: rgba(138, 83, 8, 0.28);
+}
+
+.mm-bill-doc-label--danger {
+  background: #fde8e8;
+  color: #8b1e1e;
+  border-color: rgba(139, 30, 30, 0.26);
+}
+
+.mm-bill-doc-label--info {
+  background: #ebf3fc;
+  color: #1c4e80;
+  border-color: rgba(28, 78, 128, 0.24);
+}
+
+.mm-bill-doc-id {
+  margin: 0.45rem 0 0.1rem;
+  font-family: "Literata", Georgia, serif;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #3F2C24;
+}
+
+.mm-bill-doc-date {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #6b5a50;
+}
+
+/* Demo / Cancelled / Unpaid Status Banner */
+.mm-bill-banner {
+  margin-top: 1rem;
+  padding: 0.68rem 0.9rem;
+  border-radius: 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mm-bill-banner--demo {
+  background: #fef3dc;
+  color: #7a4704;
+  border: 1px solid #E8B56D;
+}
+
+.mm-bill-banner--danger {
+  background: #fde8e8;
+  color: #8b1e1e;
+  border: 1px solid rgba(139, 30, 30, 0.25);
+}
+
+/* Customer & Order Meta Grid */
+.mm-bill-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-top: 1.15rem;
+  padding: 0.95rem 1.05rem;
+  background: #FAF5EB;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(63, 44, 36, 0.08);
+}
+
+.mm-bill-meta-block__title {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #A04420;
+  margin: 0 0 0.3rem;
+}
+
+.mm-bill-meta-block__main {
+  font-weight: 700;
+  color: #3F2C24;
+  margin: 0 0 0.15rem;
+}
+
+.mm-bill-meta-block__text {
+  margin: 0;
+  font-size: 0.83rem;
+  color: #4b433f;
+  overflow-wrap: anywhere;
+}
+
+.mm-bill-status-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
+.mm-bill-chip {
+  display: inline-block;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  background: #FFFDF8;
+  border: 1px solid rgba(63, 44, 36, 0.14);
+  color: #3F2C24;
+}
+
+.mm-bill-chip--paid { background: #eaf5ee; border-color: rgba(31, 81, 50, 0.25); color: #1f5132; }
+.mm-bill-chip--warn { background: #fef3dc; border-color: rgba(138, 83, 8, 0.28); color: #8a5308; }
+.mm-bill-chip--danger { background: #fde8e8; border-color: rgba(139, 30, 30, 0.25); color: #8b1e1e; }
+.mm-bill-chip--info { background: #ebf3fc; border-color: rgba(28, 78, 128, 0.24); color: #1c4e80; }
+
+/* Items Table */
+.mm-bill-section-title {
+  font-family: "Literata", Georgia, serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #3F2C24;
+  margin: 1.25rem 0 0.55rem;
+}
+
+.mm-bill-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid rgba(63, 44, 36, 0.12);
+  border-radius: 0.65rem;
+}
+
+.mm-bill-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.mm-bill-table thead th {
+  background: #3F2C24;
+  color: #FAF5EB;
+  font-weight: 700;
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.mm-bill-table tbody td {
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid rgba(63, 44, 36, 0.08);
+  vertical-align: top;
+  color: #292524;
+}
+
+.mm-bill-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.mm-bill-table tbody tr:nth-child(even) td {
+  background: rgba(250, 245, 235, 0.45);
+}
+
+.mm-bill-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-bill-table .ctr {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.mm-bill-item-name {
+  font-weight: 700;
+  color: #3F2C24;
+}
+
+.mm-bill-item-sub {
+  margin-top: 0.18rem;
+  font-size: 0.76rem;
+  color: #6b5a50;
+  line-height: 1.38;
+}
+
+/* Totals Card */
+.mm-bill-totals-wrap {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1.1rem;
+}
+
+.mm-bill-totals {
+  width: 100%;
+  max-width: 21rem;
+  background: #FAF5EB;
+  border: 1px solid rgba(63, 44, 36, 0.1);
+  border-radius: 0.65rem;
+  padding: 0.85rem 1rem;
+}
+
+.mm-bill-total-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.25rem 0;
+  font-size: 0.86rem;
+  color: #4b433f;
+  font-variant-numeric: tabular-nums;
+}
+
+.mm-bill-total-row strong {
+  color: #3F2C24;
+}
+
+.mm-bill-total-divider {
+  border: 0;
+  border-top: 1.5px solid #E8B56D;
+  margin: 0.45rem 0;
+}
+
+.mm-bill-total-row--grand {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #3F2C24;
+  padding-top: 0.2rem;
+}
+
+.mm-bill-total-row--grand strong {
+  color: #A04420;
+  font-size: 1.15rem;
+}
+
+.mm-bill-notes {
+  margin-top: 1rem;
+  padding: 0.7rem 0.9rem;
+  background: rgba(232, 181, 109, 0.16);
+  border-left: 3px solid #E8B56D;
+  border-radius: 0 0.45rem 0.45rem 0;
+  font-size: 0.8rem;
+  color: #4b433f;
+}
+
+.mm-bill-footer {
+  margin-top: 1.25rem;
+  padding-top: 0.95rem;
+  border-top: 1px dashed rgba(63, 44, 36, 0.2);
+  text-align: center;
+}
+
+.mm-bill-footer__thanks {
+  margin: 0;
+  font-family: "Literata", Georgia, serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #A04420;
+}
+
+.mm-bill-footer__sub {
+  margin: 0.25rem 0 0;
+  font-size: 0.76rem;
+  color: #6b5a50;
+}
+
+.mm-bill-loading,
+.mm-bill-error {
+  padding: 2.25rem 1.5rem;
+  text-align: center;
+  background: #FFFDF8;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(63, 44, 36, 0.1);
+  color: #3F2C24;
+}
+
+.mm-bill-error {
+  color: #8b1e1e;
+  background: #fde8e8;
+  border-color: rgba(139, 30, 30, 0.22);
+}
+
+/* Watermark for cancelled orders */
+.mm-bill-watermark {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-24deg);
+  font-family: "Plus Jakarta Sans", sans-serif;
+  font-size: clamp(2.1rem, 6vw, 3.6rem);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: rgba(139, 30, 30, 0.1);
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .mm-bill-backdrop {
+    padding: 0;
+    align-items: stretch;
+  }
+  .mm-bill-dialog {
+    border-radius: 0;
+    min-height: 100dvh;
+    margin: 0;
+    border: none;
+  }
+  .mm-bill-scroll {
+    padding: 0.75rem;
+  }
+  .mm-bill-inner {
+    padding: 1.1rem 1rem 1.35rem;
+  }
+  .mm-bill-header {
+    flex-wrap: wrap;
+  }
+  .mm-bill-docmeta {
+    text-align: left;
+  }
+  .mm-bill-doc-label {
+    white-space: normal;
+  }
+  .mm-bill-meta-grid {
+    grid-template-columns: 1fr;
+  }
+  .mm-bill-totals {
+    max-width: none;
+  }
+  .mm-bill-toolbar {
+    padding: 0.7rem 0.85rem;
+  }
+  .mm-bill-btn {
+    font-size: 0.78rem;
+    padding: 0.42rem 0.7rem;
+  }
+  .mm-bill-table thead th {
+    white-space: normal;
+    padding: 0.45rem 0.38rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.02em;
+  }
+  .mm-bill-table tbody td {
+    padding: 0.48rem 0.38rem;
+    font-size: 0.74rem;
+  }
+}
+
+/* Dedicated A4 Print Styling */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #FFFFFF !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide everything on the page except the bill modal when open */
+  body.mm-bill-open > *:not(#mm-bill-modal-root) {
+    display: none !important;
+  }
+
+  body.mm-bill-open #mm-bill-modal-root {
+    display: block !important;
+    position: static !important;
+  }
+
+  body.mm-bill-open .mm-bill-backdrop {
+    position: static !important;
+    background: none !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  body.mm-bill-open .mm-bill-dialog {
+    max-width: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #FFFFFF !important;
+  }
+
+  body.mm-bill-open .mm-bill-toolbar {
+    display: none !important;
+  }
+
+  body.mm-bill-open .mm-bill-scroll {
+    padding: 0 !important;
+  }
+
+  body.mm-bill-open .mm-bill-sheet {
+    border: 1px solid rgba(63, 44, 36, 0.2) !important;
+    border-radius: 6px !important;
+    box-shadow: none !important;
+    page-break-inside: avoid;
+  }
+
+  body.mm-bill-open .mm-bill-table tr {
+    page-break-inside: avoid;
+  }
+}

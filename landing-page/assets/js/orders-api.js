@@ -267,7 +267,7 @@
     let res = await client
       .from("orders")
       .select(
-        "id, order_code, subtotal, tip_amount, delivery_fee, total_amount, payment_method, payment_status, upi_reference, is_demo_payment, payment_verified_at, payment_verification_note, order_status, delivery_address, cancel_reason, created_at, order_items ( dish_id, dish_name, quantity, unit_total_price, line_total_price )"
+        "id, order_code, customer_name, customer_email, customer_phone, notes, subtotal, tip_amount, delivery_fee, total_amount, payment_method, payment_status, upi_reference, is_demo_payment, payment_verified_at, payment_verification_note, order_status, delivery_address, cancel_reason, created_at, order_items ( dish_id, dish_name, quantity, unit_base_price, customisations, unit_total_price, line_total_price )"
       )
       .order("created_at", { ascending: false })
       .limit(30);
@@ -277,7 +277,7 @@
       res = await client
         .from("orders")
         .select(
-          "id, order_code, subtotal, tip_amount, delivery_fee, total_amount, payment_method, payment_status, order_status, delivery_address, created_at, order_items ( dish_id, dish_name, quantity, unit_total_price, line_total_price )"
+          "id, order_code, customer_name, customer_phone, subtotal, tip_amount, delivery_fee, total_amount, payment_method, payment_status, order_status, delivery_address, created_at, order_items ( dish_id, dish_name, quantity, customisations, unit_total_price, line_total_price )"
         )
         .order("created_at", { ascending: false })
         .limit(30);

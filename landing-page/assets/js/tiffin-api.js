@@ -112,6 +112,8 @@
     const out = {
       id: row.id,
       plan_code: row.plan_code,
+      customer_name: row.customer_name || "",
+      customer_email: row.customer_email || "",
       delivery_address: row.delivery_address,
       delivery_time: row.delivery_time,
       menu_date: row.menu_date,
@@ -147,7 +149,7 @@
   // Explicit safe column lists (NEVER expose idempotency_key, pause_processed_at, or payment_verified_by).
   // Falls back cleanly to 008 / BASE list on pre-012 / pre-008 databases (42703 / PGRST204).
   const SAFE_SUB_COLUMNS_012 = [
-    "id", "plan_code", "delivery_address", "delivery_time", "menu_date",
+    "id", "plan_code", "customer_name", "customer_email", "delivery_address", "delivery_time", "menu_date",
     "plan_type", "start_date", "weekdays", "slots",
     "per_day_price", "scheduled_days", "total_price",
     "pause_from", "pause_to", "pause_status",
@@ -159,7 +161,7 @@
   ].join(", ");
 
   const SAFE_SUB_COLUMNS_008 = [
-    "id", "plan_code", "delivery_address", "delivery_time", "menu_date",
+    "id", "plan_code", "customer_name", "customer_email", "delivery_address", "delivery_time", "menu_date",
     "plan_type", "start_date", "weekdays", "slots",
     "per_day_price", "scheduled_days", "total_price",
     "pause_from", "pause_to", "pause_status",
@@ -169,7 +171,7 @@
   ].join(", ");
 
   const SAFE_SUB_COLUMNS_BASE = [
-    "id", "plan_code", "delivery_address", "delivery_time", "menu_date",
+    "id", "plan_code", "customer_name", "customer_email", "delivery_address", "delivery_time", "menu_date",
     "plan_type", "start_date", "weekdays", "slots",
     "per_day_price", "scheduled_days", "total_price",
     "pause_from", "pause_to", "pause_status",

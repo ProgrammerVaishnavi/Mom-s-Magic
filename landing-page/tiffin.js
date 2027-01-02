@@ -1128,6 +1128,23 @@
         card.appendChild(settleNote);
       }
 
+      const billWrap = document.createElement("div");
+      billWrap.className = "history-item__actions";
+      billWrap.style.marginBottom = statusKey !== "cancelled" && statusKey !== "completed" ? "0.45rem" : "0";
+      const viewBillBtn = document.createElement("button");
+      viewBillBtn.type = "button";
+      viewBillBtn.className = "order-btn order-btn--soft order-btn--sm";
+      viewBillBtn.textContent = "View Bill";
+      viewBillBtn.addEventListener("click", function () {
+        if (typeof MomsMagicBill !== "undefined") {
+          MomsMagicBill.openTiffinBill(plan);
+        } else {
+          showToast("Digital bill is loading. Please try again.");
+        }
+      });
+      billWrap.appendChild(viewBillBtn);
+      card.appendChild(billWrap);
+
       if (statusKey !== "cancelled" && statusKey !== "completed") {
         const pauseState = String(plan.pause_status || "none").toLowerCase();
         const pauseLocked = pauseState === "requested" || pauseState === "approved";
@@ -1663,6 +1680,17 @@
             : "Cash on Delivery — final plan total verified on our server.";
       }
       confirmationBox.hidden = false;
+      const confBillBtn = document.getElementById("tiffin-confirm-view-bill-btn");
+      if (confBillBtn) {
+        confBillBtn.hidden = false;
+        confBillBtn.onclick = function () {
+          if (typeof MomsMagicBill !== "undefined") {
+            MomsMagicBill.openTiffinBill(serverPlan);
+          } else {
+            showToast("Digital bill is loading. Please try again.");
+          }
+        };
+      }
       showToast("Tiffin plan saved!");
 
       if (currentUser) {

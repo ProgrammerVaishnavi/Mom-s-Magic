@@ -209,7 +209,10 @@
             '<p class="order-confirmation__text" id="order-confirmation-text"></p>' +
             '<div class="order-confirmation__meta" id="order-confirmation-meta"></div>' +
             '<p class="checkout-note" id="order-confirmation-note">Payment method: Cash on Delivery.</p>' +
-            '<a class="order-btn order-btn--primary order-btn--sm" href="' + historyHref + '" id="order-confirm-history-link">Track Order in My Orders</a>' +
+            '<div class="order-confirmation__actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;justify-content:center;width:100%;margin-top:0.35rem;">' +
+              '<button type="button" class="order-btn order-btn--outline order-btn--sm" id="order-confirm-view-bill-btn">View Bill</button>' +
+              '<a class="order-btn order-btn--primary order-btn--sm" href="' + historyHref + '" id="order-confirm-history-link">Track Order in My Orders</a>' +
+            '</div>' +
           '</div>' +
         '</div>' +
 
@@ -348,6 +351,8 @@
     const confirmEl = document.getElementById("order-confirmation");
     const confirmTextEl = document.getElementById("order-confirmation-text");
     const confirmHistoryLink = document.getElementById("order-confirm-history-link");
+    const confirmViewBillBtn = document.getElementById("order-confirm-view-bill-btn");
+    let lastPlacedOrder = null;
     const footerDoneEl = document.getElementById("cart-footer-done");
     const doneBtn = document.getElementById("cart-done-btn");
 
@@ -924,6 +929,7 @@
                 : "Manual UPI — Our team will verify your transaction reference shortly.")
               : "Cash on Delivery — Pay when your meal arrives.";
         }
+        lastPlacedOrder = result;
         viewMode = "done";
         render();
         onOrderPlaced(result, user);
@@ -1022,6 +1028,15 @@
     if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
     if (doneBtn) doneBtn.addEventListener("click", closeDrawer);
     if (backdrop) backdrop.addEventListener("click", closeDrawer);
+    if (confirmViewBillBtn) {
+      confirmViewBillBtn.addEventListener("click", function () {
+        if (!lastPlacedOrder || typeof MomsMagicBill === "undefined") {
+          showToast("Digital bill is loading. Please try again.");
+          return;
+        }
+        MomsMagicBill.openOrderBill(lastPlacedOrder);
+      });
+    }
     if (confirmHistoryLink && pageName === "order.html") {
       confirmHistoryLink.addEventListener("click", closeDrawer);
     }
